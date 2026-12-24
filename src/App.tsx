@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Calendar, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
-import type { AppTab, GameId, Language, PlayerStats } from './types/game';
+import type { AppTab, GameId, Language, MusicTrackChoice, MusicTrackId, PlayerStats } from './types/game';
 import {
   DEFAULT_STATS,
   loadPlayerStats,
@@ -8,6 +8,8 @@ import {
   savePlayerStats,
 } from './utils/storage';
 import { setSoundEnabled, soundFx } from './utils/sound';
+import { bgMusic, getDefaultTrackForGame } from './utils/bgMusic';
+import { GameMusicBar } from './components/GameMusicBar';
 import { GamesHubView } from './components/GamesHubView';
 import { LanguageTutorView } from './components/LanguageTutorView';
 import { CalendarView } from './components/CalendarView';
@@ -33,17 +35,65 @@ export default function App() {
   const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
   const [activeTab, setActiveTab] = useState<AppTab>('games');
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
+  const [previewTrack, setPreviewTrack] = useState<MusicTrackId | null>(null);
 
   const language: Language = stats.language;
   const ne = language === 'ne';
+
+  const activeGameTrack: MusicTrackId | null = activeGame
+    ? stats.musicTrack === 'auto'
+      ? getDefaultTrackForGame(activeGame)
+      : stats.musicTrack
+    : null;
+
+  const isGameMusicPlaying = Boolean(
+    activeGame && stats.soundEnabled && stats.musicEnabled && activeGameTrack,
+  );
 
   useEffect(() => {
     setSoundEnabled(stats.soundEnabled);
     savePlayerStats(stats);
   }, [stats]);
 
+  // Keep background music synced with active game, preview, and audio toggles
+  useEffect(() => {
+    if (!stats.soundEnabled) {
+      bgMusic.setTrack(null);
+      return;
+    }
+    if (activeGame) {
+      bgMusic.setTrack(stats.musicEnabled ? activeGameTrack : null);
+      return;
+    }
+    bgMusic.setTrack(previewTrack);
+  }, [activeGame, activeGameTrack, previewTrack, stats.musicEnabled, stats.soundEnabled]);
+
+  // Stop preview when leaving Profile tab or entering a game
+  useEffect(() => {
+    if (activeTab !== 'profile' || activeGame) {
+      setPreviewTrack(null);
+    }
+  }, [activeTab, activeGame]);
+
+  // Unlock audio smoothly on first user gesture and pause when tab is backgrounded
+  useEffect(() => {
+    const unlock = () => bgMusic.unlock();
+    const onVisibility = () => bgMusic.setVisibilityHidden(document.hidden);
+
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      document.removeEventListener('visibilitychange', onVisibility);
+      bgMusic.stop();
+    };
+  }, []);
+
   const handleSelectGame = useCallback((gameId: GameId) => {
     soundFx.tap();
+    setPreviewTrack(null);
     setActiveGame(gameId);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -60,6 +110,40 @@ export default function App() {
       if (next) soundFx.tap();
       return { ...prev, soundEnabled: next };
     });
+  }, []);
+
+  const handleToggleMusic = useCallback(() => {
+    setStats((prev) => {
+      const next = !prev.musicEnabled;
+      if (next && !prev.soundEnabled) {
+        setSoundEnabled(true);
+        return { ...prev, soundEnabled: true, musicEnabled: true };
+      }
+      if (next) soundFx.tap();
+      return { ...prev, musicEnabled: next };
+    });
+  }, []);
+
+  const handleSelectMusicTrack = useCallback((track: MusicTrackChoice) => {
+    soundFx.tap();
+    setStats((prev) => ({
+      ...prev,
+      musicTrack: track,
+      musicEnabled: true,
+    }));
+  }, []);
+
+  const handlePreviewTrack = useCallback((track: MusicTrackId | null) => {
+    if (track) {
+      setStats((prev) => {
+        if (!prev.soundEnabled) {
+          setSoundEnabled(true);
+          return { ...prev, soundEnabled: true };
+        }
+        return prev;
+      });
+    }
+    setPreviewTrack(track);
   }, []);
 
   const handleChangeLanguage = useCallback((lang: Language) => {
@@ -102,8 +186,29 @@ export default function App() {
     { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
   ];
 
+  const isFullHeightGame = activeGame === 'himal-royale';
+
   return (
-    <div className="min-h-[100dvh] bg-[#0B1220] text-slate-100">
+    <div
+      className={
+        isFullHeightGame
+          ? 'flex h-[100dvh] flex-col overflow-hidden bg-[#0B1220] text-slate-100'
+          : 'min-h-[100dvh] bg-[#0B1220] text-slate-100'
+      }
+    >
+      {/* Slim In-Game Background Music Bar */}
+      {activeGame && activeGameTrack && (
+        <GameMusicBar
+          language={language}
+          activeTrackId={activeGameTrack}
+          musicChoice={stats.musicTrack}
+          isMusicPlaying={isGameMusicPlaying}
+          soundEnabled={stats.soundEnabled}
+          onToggleMusic={handleToggleMusic}
+          onSelectTrack={handleSelectMusicTrack}
+        />
+      )}
+
       {/* Compact Sticky Top Bar */}
       {!activeGame && (
         <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B1220]/90 pt-safe backdrop-blur-md">
@@ -166,7 +271,7 @@ export default function App() {
       )}
 
       {/* Active Game or Main View */}
-      <main>
+      <main className={isFullHeightGame ? 'min-h-0 flex-1' : undefined}>
         {activeGame === 'himal-royale' ? (
           <HimalRoyaleGame
             bestKills={stats.bestScores['himal-royale']}
@@ -322,8 +427,12 @@ export default function App() {
           <ProfileView
             stats={stats}
             language={language}
+            previewTrack={previewTrack}
             onUpdateName={handleUpdateName}
             onToggleSound={handleToggleSound}
+            onToggleMusic={handleToggleMusic}
+            onSelectMusicTrack={handleSelectMusicTrack}
+            onPreviewTrack={handlePreviewTrack}
             onChangeLanguage={handleChangeLanguage}
             onResetAll={handleResetAll}
           />

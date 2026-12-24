@@ -5,8 +5,8 @@ export function setSoundEnabled(enabled: boolean): void {
   isSoundEnabled = enabled;
 }
 
-function getCtx(): AudioContext | null {
-  if (!isSoundEnabled || typeof window === 'undefined') return null;
+export function getSharedAudioContext(force = false): AudioContext | null {
+  if ((!isSoundEnabled && !force) || typeof window === 'undefined') return null;
   if (!audioCtx) {
     const AudioContextClass =
       window.AudioContext ||
@@ -18,6 +18,10 @@ function getCtx(): AudioContext | null {
     void audioCtx.resume();
   }
   return audioCtx;
+}
+
+function getCtx(): AudioContext | null {
+  return getSharedAudioContext(false);
 }
 
 export function playTone(

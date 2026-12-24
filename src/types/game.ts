@@ -50,9 +50,20 @@ export interface ScoreRecord {
   date: string;
 }
 
+export type MusicTrackId =
+  | 'himal_pulse'
+  | 'tihar_fest'
+  | 'pahadi_folk'
+  | 'card_lounge'
+  | 'zen_focus';
+
+export type MusicTrackChoice = 'auto' | MusicTrackId;
+
 export interface PlayerStats {
   playerName: string;
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  musicTrack: MusicTrackChoice;
   language: Language;
   xp: number;
   chips: number;

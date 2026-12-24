@@ -1753,7 +1753,7 @@ export const HimalRoyaleGame: React.FC<HimalRoyaleGameProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative h-[100dvh] w-full overflow-hidden bg-[#0B1220] select-none touch-none"
+      className="relative h-full w-full overflow-hidden bg-[#0B1220] select-none touch-none"
     >
       <canvas
         ref={canvasRef}

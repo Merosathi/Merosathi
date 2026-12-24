@@ -5,6 +5,8 @@ const STORAGE_KEY = 'kheladi_player_stats_v2';
 export const DEFAULT_STATS: PlayerStats = {
   playerName: 'Himalayan Player',
   soundEnabled: true,
+  musicEnabled: true,
+  musicTrack: 'auto',
   language: 'en',
   xp: 0,
   chips: 1000,

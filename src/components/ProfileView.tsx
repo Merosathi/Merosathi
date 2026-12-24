@@ -1,16 +1,32 @@
 import React, { useState } from 'react';
-import { Check, Copy, Languages, Music, RotateCcw, Smartphone, Volume2, VolumeX } from 'lucide-react';
-import type { Language, PlayerStats } from '../types/game';
+import {
+  Check,
+  Copy,
+  Languages,
+  Music,
+  Play,
+  RotateCcw,
+  Smartphone,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import type { Language, MusicTrackChoice, MusicTrackId, PlayerStats } from '../types/game';
 import { formatNum } from '../data/games';
 import { getPlayerLevel } from '../utils/storage';
 import { soundFx } from '../utils/sound';
+import { MUSIC_TRACKS } from '../utils/bgMusic';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface ProfileViewProps {
   stats: PlayerStats;
   language: Language;
+  previewTrack: MusicTrackId | null;
   onUpdateName: (name: string) => void;
   onToggleSound: () => void;
+  onToggleMusic: () => void;
+  onSelectMusicTrack: (track: MusicTrackChoice) => void;
+  onPreviewTrack: (track: MusicTrackId | null) => void;
   onChangeLanguage: (lang: Language) => void;
   onResetAll: () => void;
 }
@@ -18,8 +34,12 @@ interface ProfileViewProps {
 export const ProfileView: React.FC<ProfileViewProps> = ({
   stats,
   language,
+  previewTrack,
   onUpdateName,
   onToggleSound,
+  onToggleMusic,
+  onSelectMusicTrack,
+  onPreviewTrack,
   onChangeLanguage,
   onResetAll,
 }) => {
@@ -193,6 +213,105 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           >
             {stats.soundEnabled ? (ne ? 'चालू' : 'On') : ne ? 'बन्द' : 'Off'}
           </button>
+        </div>
+
+        {/* Background Music */}
+        <div className="flex flex-col gap-3 px-5 py-4">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Music
+                className={`h-5 w-5 ${
+                  stats.musicEnabled && stats.soundEnabled ? 'text-amber-400' : 'text-slate-500'
+                }`}
+              />
+              <div>
+                <div className="text-sm font-medium text-white">
+                  {ne ? 'गेमको ब्याकग्राउन्ड म्युजिक' : 'Game Background Music'}
+                </div>
+                <div className="text-xs text-slate-400">
+                  {ne
+                    ? 'मादल, बाँसुरी र हिमालय बिट सहित ५ वटा धुन'
+                    : '5 offline tracks featuring Madal, Bansuri & beats'}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onToggleMusic}
+              className={`min-h-[40px] rounded-xl px-4 text-xs font-semibold transition-colors whitespace-nowrap ${
+                stats.musicEnabled && stats.soundEnabled
+                  ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                  : 'bg-slate-800 text-slate-300'
+              }`}
+            >
+              {stats.musicEnabled && stats.soundEnabled
+                ? ne
+                  ? 'चालू'
+                  : 'On'
+                : ne
+                  ? 'बन्द'
+                  : 'Off'}
+            </button>
+          </div>
+
+          {/* Track Picker & Preview */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onSelectMusicTrack('auto');
+                onPreviewTrack(null);
+              }}
+              className={`min-h-[34px] rounded-xl px-3 text-xs font-medium transition-colors whitespace-nowrap ${
+                stats.musicTrack === 'auto'
+                  ? 'bg-amber-500 text-slate-950 font-semibold'
+                  : 'bg-slate-950 text-slate-300 ring-1 ring-slate-800 hover:bg-slate-800'
+              }`}
+            >
+              {ne ? 'अटो (खेल अनुसार)' : 'Auto (Per Game)'}
+            </button>
+
+            {MUSIC_TRACKS.map((track) => {
+              const isSelected = stats.musicTrack === track.id;
+              const isPreviewing = previewTrack === track.id;
+              return (
+                <div
+                  key={track.id}
+                  className={`inline-flex items-center overflow-hidden rounded-xl ring-1 transition-colors ${
+                    isSelected
+                      ? 'bg-amber-500/20 ring-amber-500/50'
+                      : 'bg-slate-950 ring-slate-800'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectMusicTrack(track.id)}
+                    className={`min-h-[34px] px-2.5 text-xs font-medium whitespace-nowrap ${
+                      isSelected ? 'text-amber-200 font-semibold' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {ne ? track.titleNe : track.titleEn}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onPreviewTrack(isPreviewing ? null : track.id)}
+                    aria-label={isPreviewing ? 'Stop preview' : `Preview ${track.titleEn}`}
+                    className={`flex min-h-[34px] w-8 items-center justify-center border-l border-slate-800/80 transition-colors ${
+                      isPreviewing
+                        ? 'bg-teal-500/25 text-teal-300'
+                        : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {isPreviewing ? (
+                      <Square className="h-3 w-3 fill-current" />
+                    ) : (
+                      <Play className="h-3 w-3 fill-current" />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Language */}
