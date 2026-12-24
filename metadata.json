@@ -1,0 +1,6 @@
+{
+  "name": "खेलाडी - नेपाली मोबाइल गेमिङ एप",
+  "description": "हिमाल रनर, बाघ-चाल, टाइल जोड र मोमो ट्याप जस्ता रमाइला मोबाइल खेलहरूको नेपाली गेमिङ एप।",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

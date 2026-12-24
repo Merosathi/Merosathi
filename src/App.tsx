@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Calendar, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import type { AppTab, GameId, Language, PlayerStats } from './types/game';
+import {
+  DEFAULT_STATS,
+  loadPlayerStats,
+  recordGameOutcome,
+  savePlayerStats,
+} from './utils/storage';
+import { setSoundEnabled, soundFx } from './utils/sound';
+import { GamesHubView } from './components/GamesHubView';
+import { LanguageTutorView } from './components/LanguageTutorView';
+import { CalendarView } from './components/CalendarView';
+import { ScoresView } from './components/ScoresView';
+import { ProfileView } from './components/ProfileView';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { HimalRoyaleGame } from './components/games/HimalRoyaleGame';
+import { MithaiMatchGame } from './components/games/MithaiMatchGame';
+import { BaghChalGame } from './components/games/BaghChalGame';
+import { DandiBiyoGame } from './components/games/DandiBiyoGame';
+import { LudoGame } from './components/games/LudoGame';
+import { EverestClimbGame } from './components/games/EverestClimbGame';
+import { CarRacingGame } from './components/games/CarRacingGame';
+import { IqTestGame } from './components/games/IqTestGame';
+import { CallBreakGame } from './components/games/CallBreakGame';
+import { TeenPattiGame } from './components/games/TeenPattiGame';
+import { MarriageGame } from './components/games/MarriageGame';
+import { SatraGame } from './components/games/SatraGame';
+import { JutpattiGame } from './components/games/JutpattiGame';
+
+export default function App() {
+  const [stats, setStats] = useState<PlayerStats>(() => loadPlayerStats());
+  const [activeTab, setActiveTab] = useState<AppTab>('games');
+  const [activeGame, setActiveGame] = useState<GameId | null>(null);
+
+  const language: Language = stats.language;
+  const ne = language === 'ne';
+
+  useEffect(() => {
+    setSoundEnabled(stats.soundEnabled);
+    savePlayerStats(stats);
+  }, [stats]);
+
+  const handleSelectGame = useCallback((gameId: GameId) => {
+    soundFx.tap();
+    setActiveGame(gameId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleBackToHub = useCallback(() => {
+    soundFx.tap();
+    setActiveGame(null);
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setStats((prev) => {
+      const next = !prev.soundEnabled;
+      setSoundEnabled(next);
+      if (next) soundFx.tap();
+      return { ...prev, soundEnabled: next };
+    });
+  }, []);
+
+  const handleChangeLanguage = useCallback((lang: Language) => {
+    soundFx.tap();
+    setStats((prev) => ({ ...prev, language: lang }));
+  }, []);
+
+  const handleUpdateName = useCallback((name: string) => {
+    soundFx.tap();
+    setStats((prev) => ({ ...prev, playerName: name }));
+  }, []);
+
+  const handleResetAll = useCallback(() => {
+    soundFx.tap();
+    setStats(DEFAULT_STATS);
+  }, []);
+
+  const handleFinishGame = useCallback(
+    (
+      gameId: GameId,
+      score: number,
+      xpEarned: number,
+      labelNe: string,
+      labelEn: string,
+      didWin = false,
+      chipDelta = 0,
+    ) => {
+      setStats((prev) =>
+        recordGameOutcome(prev, gameId, score, xpEarned, labelNe, labelEn, didWin, chipDelta),
+      );
+    },
+    [],
+  );
+
+  const navItems: Array<{ id: AppTab; labelNe: string; labelEn: string; Icon: typeof Gamepad2 }> = [
+    { id: 'games', labelNe: 'खेलहरू', labelEn: 'Games', Icon: Gamepad2 },
+    { id: 'tutor', labelNe: 'भाषा AI', labelEn: 'AI Tutor', Icon: Languages },
+    { id: 'calendar', labelNe: 'क्यालेन्डर', labelEn: 'Calendar', Icon: Calendar },
+    { id: 'scores', labelNe: 'अंकतालिका', labelEn: 'Scores', Icon: Trophy },
+    { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
+  ];
+
+  return (
+    <div className="min-h-[100dvh] bg-[#0B1220] text-slate-100">
+      {/* Compact Sticky Top Bar */}
+      {!activeGame && (
+        <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B1220]/90 pt-safe backdrop-blur-md">
+          <div className="mx-auto flex h-[52px] w-full max-w-6xl items-center justify-between gap-8 px-4 md:h-16 md:px-6">
+            <button
+              type="button"
+              onClick={() => setActiveTab('games')}
+              className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 md:text-xl"
+            >
+              {ne ? 'मेरो साथी' : 'Mero Sathi'}
+            </button>
+
+            <nav className="hidden items-center gap-7 text-sm font-medium md:flex">
+              {navItems.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      soundFx.tap();
+                      setActiveTab(item.id);
+                    }}
+                    className={`border-b-2 py-1 transition-colors whitespace-nowrap shrink-0 ${
+                      isActive
+                        ? 'border-amber-500 text-white'
+                        : 'border-transparent text-slate-400 hover:text-slate-100'
+                    }`}
+                  >
+                    {ne ? item.labelNe : item.labelEn}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <PWAInstallButton language={language} compact />
+              <button
+                type="button"
+                onClick={handleToggleSound}
+                aria-label="Sound"
+                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-slate-200 hover:bg-slate-800 md:hidden"
+              >
+                {stats.soundEnabled ? (
+                  <Volume2 className="h-5 w-5" />
+                ) : (
+                  <VolumeX className="h-5 w-5 text-slate-500" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectGame('himal-royale')}
+                className="hidden min-h-[40px] items-center rounded-xl bg-amber-500 px-4 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-400 whitespace-nowrap shrink-0 md:inline-flex"
+              >
+                {ne ? 'द्रुत खेल' : 'Quick Play'}
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Active Game or Main View */}
+      <main>
+        {activeGame === 'himal-royale' ? (
+          <HimalRoyaleGame
+            bestKills={stats.bestScores['himal-royale']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(kills, xp, labelNe, labelEn, didWin) =>
+              handleFinishGame('himal-royale', kills, xp, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'mithai-match' ? (
+          <MithaiMatchGame
+            bestScore={stats.bestScores['mithai-match']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn, didWin) =>
+              handleFinishGame('mithai-match', score, xp, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'bagh-chal' ? (
+          <BaghChalGame
+            totalWins={stats.baghChalWins}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(didWin, labelNe, labelEn) =>
+              handleFinishGame('bagh-chal', didWin ? 1 : 0, didWin ? 55 : 20, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'dandi-biyo' ? (
+          <DandiBiyoGame
+            bestScore={stats.bestScores['dandi-biyo']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(meters, xp, labelNe, labelEn) =>
+              handleFinishGame('dandi-biyo', meters, xp, labelNe, labelEn)
+            }
+          />
+        ) : activeGame === 'ludo' ? (
+          <LudoGame
+            totalWins={stats.bestScores.ludo}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(didWin, labelNe, labelEn) =>
+              handleFinishGame('ludo', didWin ? 1 : 0, didWin ? 85 : 25, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'everest-climb' ? (
+          <EverestClimbGame
+            bestAltitude={stats.bestScores['everest-climb']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(alt, xp, labelNe, labelEn) =>
+              handleFinishGame('everest-climb', alt, xp, labelNe, labelEn)
+            }
+          />
+        ) : activeGame === 'car-racing' ? (
+          <CarRacingGame
+            bestScore={stats.bestScores['car-racing']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn) =>
+              handleFinishGame('car-racing', score, xp, labelNe, labelEn)
+            }
+          />
+        ) : activeGame === 'iq-test' ? (
+          <IqTestGame
+            bestIq={stats.bestScores['iq-test']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(iq, xp, labelNe, labelEn) =>
+              handleFinishGame('iq-test', iq, xp, labelNe, labelEn)
+            }
+          />
+        ) : activeGame === 'call-break' ? (
+          <CallBreakGame
+            bestScore={stats.bestScores['call-break']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn) =>
+              handleFinishGame('call-break', score, xp, labelNe, labelEn)
+            }
+          />
+        ) : activeGame === 'teen-patti' ? (
+          <TeenPattiGame
+            chips={stats.chips}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn, didWin, chipDelta) =>
+              handleFinishGame('teen-patti', score, xp, labelNe, labelEn, didWin, chipDelta)
+            }
+          />
+        ) : activeGame === 'marriage' ? (
+          <MarriageGame
+            totalWins={stats.bestScores.marriage}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(didWin, labelNe, labelEn) =>
+              handleFinishGame('marriage', didWin ? 1 : 0, didWin ? 70 : 20, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'satra' ? (
+          <SatraGame
+            totalWins={stats.bestScores.satra}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(didWin, labelNe, labelEn) =>
+              handleFinishGame('satra', didWin ? 1 : 0, didWin ? 40 : 12, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'jutpatti' ? (
+          <JutpattiGame
+            totalWins={stats.bestScores.jutpatti}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(didWin, labelNe, labelEn) =>
+              handleFinishGame('jutpatti', didWin ? 1 : 0, didWin ? 50 : 18, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeTab === 'games' ? (
+          <GamesHubView stats={stats} language={language} onSelectGame={handleSelectGame} />
+        ) : activeTab === 'tutor' ? (
+          <LanguageTutorView language={language} />
+        ) : activeTab === 'calendar' ? (
+          <CalendarView stats={stats} language={language} />
+        ) : activeTab === 'scores' ? (
+          <ScoresView stats={stats} language={language} onSelectGame={handleSelectGame} />
+        ) : (
+          <ProfileView
+            stats={stats}
+            language={language}
+            onUpdateName={handleUpdateName}
+            onToggleSound={handleToggleSound}
+            onChangeLanguage={handleChangeLanguage}
+            onResetAll={handleResetAll}
+          />
+        )}
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      {!activeGame && (
+        <nav
+          aria-label="Mobile navigation"
+          className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800/90 bg-[#0B1220]/95 pb-safe backdrop-blur-md md:hidden"
+        >
+          <div className="grid h-[60px] grid-cols-5 items-center">
+            {navItems.map(({ id, labelNe, labelEn, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    soundFx.tap();
+                    setActiveTab(id);
+                  }}
+                  className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
+                    isActive ? 'text-amber-400' : 'text-slate-400'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="text-[11px] font-medium whitespace-nowrap">
+                    {ne ? labelNe : labelEn}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+      <OfflineIndicator language={language} />
+    </div>
+  );
+}
