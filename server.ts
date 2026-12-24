@@ -271,7 +271,8 @@ async function startServer() {
     if (!process.env.GEMINI_API_KEY) {
       safeSend(clientWs, {
         type: 'error',
-        message: 'GEMINI_API_KEY भेटिएन। कृपया Settings > Secrets प्यानलमा API Key जाँच गर्नुहोस्।',
+        message:
+          'GEMINI_API_KEY भेटिएन। Render को Environment मा GEMINI_API_KEY थप्नुहोस् वा Secrets जाँच गर्नुहोस्।',
       });
       clientWs.close();
       return;
@@ -380,11 +381,18 @@ async function startServer() {
         },
       });
 
-      // Trigger a warm natural opening greeting in Nepali right after connecting!
+      // Trigger a warm natural opening greeting in Nepali shortly after handshake completes
       if (session && !closed) {
-        session.sendRealtimeInput({
-          text: `कृपया नेपालीमा न्यानो अभिवादन गर्नुहोस् र आज ${targetMeta.nameNe} (${targetMeta.nameEn}) सिक्न सुरु गरौं भनेर १–२ छोटो वाक्यमा स्वागत गर्नुहोस्।`,
-        });
+        setTimeout(() => {
+          if (!session || closed) return;
+          try {
+            session.sendRealtimeInput({
+              text: `कृपया नेपालीमा न्यानो अभिवादन गर्नुहोस् र आज ${targetMeta.nameNe} (${targetMeta.nameEn}) सिक्न सुरु गरौं भनेर १–२ छोटो वाक्यमा स्वागत गर्नुहोस्।`,
+            });
+          } catch (greetErr) {
+            console.error('[live-tutor greeting error]', greetErr);
+          }
+        }, 250);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -424,8 +432,8 @@ async function startServer() {
         } else if (msg.type === 'text' && typeof msg.text === 'string' && msg.text.trim()) {
           session.sendRealtimeInput({ text: msg.text.trim().slice(0, 500) });
         }
-      } catch {
-        // ignore malformed chunk
+      } catch (sendErr) {
+        console.error('[live-tutor send error]', sendErr);
       }
     });
 

@@ -6,6 +6,8 @@ import {
   Globe,
   Loader2,
   MessageSquare,
+  Mic,
+  MicOff,
   Phone,
   RotateCcw,
   Send,
@@ -221,8 +223,10 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ language }
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<{ stop: () => void } | null>(null);
   const currentLang =
     TUTOR_LANGUAGES.find((l) => l.code === targetCode) ?? TUTOR_LANGUAGES[0];
 
@@ -264,6 +268,69 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ language }
       window.setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
     } catch {
       // Ignore clipboard failure
+    }
+  };
+
+  const toggleVoiceInput = () => {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+      webkitSpeechRecognition?: new () => {
+        lang: string;
+        interimResults: boolean;
+        maxAlternatives: number;
+        onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+        onerror: () => void;
+        onend: () => void;
+        start: () => void;
+        stop: () => void;
+      };
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setErrorMsg('यो ब्राउजरमा भ्वाइस टाइपिङ उपलब्ध छैन। कृपया Chrome प्रयोग गर्नुहोस् वा टाइप गर्नुहोस्।');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'ne-NP';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (event) => {
+        const spoken = event.results?.[0]?.[0]?.transcript?.trim();
+        if (spoken) {
+          setInput(spoken);
+          void sendMessage(spoken);
+        }
+      };
+      rec.onerror = () => {
+        setListening(false);
+        setErrorMsg('आवाज सुनिएन। कृपया माइक अनुमति जाँच गरेर फेरि बोल्नुहोस्।');
+      };
+      rec.onend = () => {
+        setListening(false);
+      };
+      recognitionRef.current = rec;
+      setErrorMsg(null);
+      setListening(true);
+      soundFx.tap();
+      rec.start();
+    } catch {
+      setListening(false);
+      setErrorMsg('माइक सुरु गर्न सकिएन।');
     }
   };
 
@@ -673,6 +740,20 @@ export const LanguageTutorView: React.FC<LanguageTutorViewProps> = ({ language }
           placeholder={`नेपालीमा सोध्नुहोस् (जस्तै: "${currentLang.nameNe} मा धन्यवाद कसरी भन्ने?")`}
           className="min-h-[44px] flex-1 bg-transparent px-3 text-sm text-white placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
         />
+        <button
+          type="button"
+          onClick={toggleVoiceInput}
+          disabled={loading}
+          aria-label={listening ? 'Stop voice input' : 'Speak in Nepali'}
+          title={listening ? 'बोली रोक्नुहोस्' : 'नेपालीमा बोल्नुहोस्'}
+          className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl transition-all shrink-0 ${
+            listening
+              ? 'bg-rose-500 text-white animate-pulse'
+              : 'bg-slate-800 text-teal-300 hover:bg-slate-700'
+          }`}
+        >
+          {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+        </button>
         <button
           type="submit"
           disabled={loading || !input.trim()}

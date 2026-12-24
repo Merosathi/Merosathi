@@ -85,6 +85,7 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const playerRef = useRef<LiveAudioPlayer | null>(null);
   const mutedRef = useRef(false);
+  const readyRef = useRef(false);
   const activeTurnIdsRef = useRef<{ user: string | null; ai: string | null }>({
     user: null,
     ai: null,
@@ -178,6 +179,7 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
       playerRef.current = null;
     }
     setAiSpeaking(false);
+    readyRef.current = false;
     activeTurnIdsRef.current = { user: null, ai: null };
   }, [stopMicPipeline]);
 
@@ -233,10 +235,11 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      const inputCtx = new AudioCtx({ sampleRate: 16000 });
+      // Use native device sample rate (mobile Safari/Android reject forced 16000Hz) and downsample cleanly
+      const inputCtx = new AudioCtx();
       inputCtxRef.current = inputCtx;
       if (inputCtx.state === 'suspended') {
-        void inputCtx.resume();
+        void inputCtx.resume().catch(() => {});
       }
       const source = inputCtx.createMediaStreamSource(stream);
       sourceRef.current = source;
@@ -244,9 +247,13 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
       const processor = inputCtx.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
 
+      // Connect through zero-gain node so raw mic never echoes through speakers
+      const zeroGain = inputCtx.createGain();
+      zeroGain.gain.value = 0;
+
       processor.onaudioprocess = (e) => {
         const currentWs = wsRef.current;
-        if (!currentWs || currentWs.readyState !== WebSocket.OPEN) return;
+        if (!currentWs || currentWs.readyState !== WebSocket.OPEN || !readyRef.current) return;
         if (mutedRef.current) {
           setMicLevel(0);
           return;
@@ -260,7 +267,8 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
       };
 
       source.connect(processor);
-      processor.connect(inputCtx.destination);
+      processor.connect(zeroGain);
+      zeroGain.connect(inputCtx.destination);
       setMicActive(true);
       setMicPerm('granted');
       setShowAllowHelp(false);
@@ -349,10 +357,13 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
     setStatus('connecting');
     soundFx.tap();
 
-    // Unlock 24kHz audio output inside user gesture
-    playerRef.current = new LiveAudioPlayer((speaking) => {
+    // Unlock 24kHz audio output synchronously inside user gesture
+    const player = new LiveAudioPlayer((speaking) => {
       setAiSpeaking(speaking);
     });
+    player.unlock();
+    playerRef.current = player;
+    readyRef.current = false;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const qs = new URLSearchParams({
@@ -379,6 +390,7 @@ export const LiveVoiceTutorPanel: React.FC<LiveVoiceTutorPanelProps> = ({
           message?: string;
         };
         if (msg.type === 'ready') {
+          readyRef.current = true;
           setStatus('connected');
           soundFx.coin();
         } else if (msg.type === 'audio' && msg.data) {

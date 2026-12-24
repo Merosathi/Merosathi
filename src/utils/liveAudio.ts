@@ -76,12 +76,34 @@ export class LiveAudioPlayer {
       const AudioCtx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioCtx({ sampleRate: 24000 });
+      try {
+        this.ctx = new AudioCtx({ sampleRate: 24000 });
+      } catch {
+        this.ctx = new AudioCtx();
+      }
     }
     if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  /** Must be called synchronously inside a user tap/click so mobile browsers allow playback */
+  unlock(): void {
+    try {
+      const ctx = this.ensureContext();
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      // Play a tiny silent buffer to reliably unlock iOS Safari audio output
+      const silent = ctx.createBuffer(1, 1, 24000);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // Ignore unlock edge errors
+    }
   }
 
   playChunk(base64Pcm24k: string): void {

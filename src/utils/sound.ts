@@ -97,34 +97,101 @@ function scheduleNote(
   osc.stop(start + duration + 0.04);
 }
 
+export function speakCongratulations(message = 'Congratulations! You won!'): void {
+  if (!isSoundEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(message);
+    utter.lang = 'en-US';
+    utter.rate = 0.96;
+    utter.pitch = 1.12;
+    utter.volume = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const preferred =
+      voices.find((v) => /en[-_](US|GB)/i.test(v.lang) && /natural|google|samantha|aria|zira/i.test(v.name)) ||
+      voices.find((v) => /en[-_]/i.test(v.lang));
+    if (preferred) {
+      utter.voice = preferred;
+    }
+
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Ignore speech synthesis errors on restricted browsers
+  }
+}
+
 /**
- * Celebratory "Hurray!" victory fanfare melody with layered major chord flourish
+ * Celebratory "Congratulations!" victory fanfare melody + joyful spoken cheer
  */
 function playHurrayWin(): void {
   const ctx = getCtx();
   if (!ctx) return;
   try {
-    // Upbeat brassy melody: C5 -> E5 -> G5 -> C6! (Hur-ray! We won!)
-    scheduleNote(ctx, 523.25, 0.0, 0.13, 'triangle', 0.12);
-    scheduleNote(ctx, 659.25, 0.12, 0.13, 'triangle', 0.12);
-    scheduleNote(ctx, 783.99, 0.24, 0.13, 'triangle', 0.13);
-    scheduleNote(ctx, 1046.5, 0.38, 0.42, 'triangle', 0.14);
+    // Grand upbeat brassy fanfare: C5 -> E5 -> G5 -> C6!
+    scheduleNote(ctx, 523.25, 0.0, 0.12, 'triangle', 0.14);
+    scheduleNote(ctx, 659.25, 0.11, 0.12, 'triangle', 0.14);
+    scheduleNote(ctx, 783.99, 0.22, 0.12, 'triangle', 0.15);
+    scheduleNote(ctx, 1046.5, 0.34, 0.48, 'triangle', 0.16, undefined, true);
 
-    // Harmony backing notes for celebratory chord
-    scheduleNote(ctx, 523.25, 0.38, 0.42, 'sine', 0.08);
-    scheduleNote(ctx, 659.25, 0.38, 0.42, 'sine', 0.08);
-    scheduleNote(ctx, 783.99, 0.38, 0.42, 'sine', 0.08);
+    // Warm layered triumph chord
+    scheduleNote(ctx, 523.25, 0.34, 0.5, 'sine', 0.09);
+    scheduleNote(ctx, 659.25, 0.34, 0.5, 'sine', 0.09);
+    scheduleNote(ctx, 783.99, 0.34, 0.5, 'sine', 0.09);
 
-    // Second joyful cheer cadence ("Hip hip hurray!")
-    scheduleNote(ctx, 783.99, 0.82, 0.1, 'triangle', 0.1);
-    scheduleNote(ctx, 1046.5, 0.94, 0.12, 'triangle', 0.12);
-    scheduleNote(ctx, 1318.5, 1.08, 0.48, 'triangle', 0.13, undefined, true);
-    scheduleNote(ctx, 783.99, 1.08, 0.48, 'sine', 0.07);
-    scheduleNote(ctx, 1046.5, 1.08, 0.48, 'sine', 0.07);
+    // Joyful ascending finale cheer
+    scheduleNote(ctx, 783.99, 0.84, 0.11, 'triangle', 0.12);
+    scheduleNote(ctx, 987.77, 0.95, 0.11, 'triangle', 0.13);
+    scheduleNote(ctx, 1046.5, 1.06, 0.12, 'triangle', 0.14);
+    scheduleNote(ctx, 1318.5, 1.19, 0.55, 'triangle', 0.15, undefined, true);
+    scheduleNote(ctx, 783.99, 1.19, 0.55, 'sine', 0.08);
+    scheduleNote(ctx, 1046.5, 1.19, 0.55, 'sine', 0.08);
 
-    // Sparkly cheer bell accents
-    scheduleNote(ctx, 1567.98, 1.16, 0.18, 'sine', 0.06);
-    scheduleNote(ctx, 2093.0, 1.28, 0.25, 'sine', 0.05);
+    // Shimmering celebration bells
+    scheduleNote(ctx, 1567.98, 1.24, 0.22, 'sine', 0.07);
+    scheduleNote(ctx, 2093.0, 1.38, 0.32, 'sine', 0.06);
+  } catch {
+    // Ignore audio context edge errors
+  }
+
+  // Cheerful spoken "Congratulations!" right as the fanfare peaks
+  window.setTimeout(() => {
+    speakCongratulations('Congratulations! Hurray, you won!');
+  }, 420);
+}
+
+/**
+ * Satisfying crisp board-game wooden token hop/clack sound
+ */
+function playTokenMove(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    // Warm wooden "tock" resonance
+    scheduleNote(ctx, 290, 0.0, 0.065, 'triangle', 0.14, 175);
+    // Crisp marble snap / hop bounce
+    scheduleNote(ctx, 560, 0.015, 0.085, 'sine', 0.1, 860);
+    // Subtle sparkling chime landing
+    scheduleNote(ctx, 980, 0.075, 0.09, 'triangle', 0.065, 1180);
+  } catch {
+    // Ignore audio context edge errors
+  }
+}
+
+/**
+ * Tactile multi-tick wooden dice rattle
+ */
+function playDiceRoll(): void {
+  const ctx = getCtx();
+  if (!ctx) return;
+  try {
+    const offsets = [0, 0.065, 0.135, 0.21, 0.29];
+    offsets.forEach((off, i) => {
+      const pitch = 360 + (i % 2 === 0 ? 110 : -40) + Math.random() * 90;
+      scheduleNote(ctx, pitch, off, 0.045, 'triangle', 0.09, pitch * 0.55);
+    });
+    // Final crisp dice settle pop
+    scheduleNote(ctx, 640, 0.36, 0.08, 'sine', 0.11, 480);
   } catch {
     // Ignore audio context edge errors
   }
@@ -157,14 +224,23 @@ export const soundFx = {
   tap: () => playTone(520, 0.055, 'triangle', 0.055, 640),
   jump: () => playTone(260, 0.14, 'triangle', 0.07, 560),
   coin: () => {
-    playTone(880, 0.07, 'sine', 0.07);
-    setTimeout(() => playTone(1174, 0.11, 'sine', 0.06), 55);
+    playTone(880, 0.07, 'sine', 0.08);
+    setTimeout(() => playTone(1174, 0.12, 'sine', 0.07), 55);
   },
   merge: () => playTone(380, 0.1, 'triangle', 0.07, 620),
-  move: () => playTone(300, 0.07, 'sine', 0.06, 230),
+  move: playTokenMove,
+  tokenMove: playTokenMove,
+  diceRoll: playDiceRoll,
   capture: () => {
-    playTone(220, 0.12, 'sawtooth', 0.06, 120);
-    setTimeout(() => playTone(150, 0.15, 'triangle', 0.07, 90), 60);
+    const ctx = getCtx();
+    if (!ctx) return;
+    try {
+      scheduleNote(ctx, 320, 0, 0.11, 'sawtooth', 0.08, 120);
+      scheduleNote(ctx, 180, 0.05, 0.16, 'triangle', 0.11, 75);
+      scheduleNote(ctx, 740, 0.12, 0.14, 'sine', 0.08, 1040);
+    } catch {
+      // ignore
+    }
   },
   bomb: () => playTone(150, 0.25, 'sawtooth', 0.09, 45),
   shoot: () => playTone(460, 0.055, 'sawtooth', 0.055, 110),
