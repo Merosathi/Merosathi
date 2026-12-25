@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calendar, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import { Calendar, Download, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
 import type { AppTab, GameId, Language, MusicTrackChoice, MusicTrackId, PlayerStats } from './types/game';
 import {
   DEFAULT_STATS,
@@ -12,6 +12,7 @@ import { bgMusic, getDefaultTrackForGame } from './utils/bgMusic';
 import { GameMusicBar } from './components/GameMusicBar';
 import { GamesHubView } from './components/GamesHubView';
 import { LanguageTutorView } from './components/LanguageTutorView';
+import { VideoSaverView } from './components/VideoSaverView';
 import { CalendarView } from './components/CalendarView';
 import { ScoresView } from './components/ScoresView';
 import { ProfileView } from './components/ProfileView';
@@ -181,8 +182,9 @@ export default function App() {
   const navItems: Array<{ id: AppTab; labelNe: string; labelEn: string; Icon: typeof Gamepad2 }> = [
     { id: 'games', labelNe: 'खेलहरू', labelEn: 'Games', Icon: Gamepad2 },
     { id: 'tutor', labelNe: 'भाषा AI', labelEn: 'AI Tutor', Icon: Languages },
+    { id: 'video', labelNe: 'भिडिओ', labelEn: 'Video', Icon: Download },
     { id: 'calendar', labelNe: 'क्यालेन्डर', labelEn: 'Calendar', Icon: Calendar },
-    { id: 'scores', labelNe: 'अंकतालिका', labelEn: 'Scores', Icon: Trophy },
+    { id: 'scores', labelNe: 'अंक', labelEn: 'Scores', Icon: Trophy },
     { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
   ];
 
@@ -221,7 +223,7 @@ export default function App() {
               {ne ? 'मेरो साथी' : 'Mero Sathi'}
             </button>
 
-            <nav className="hidden items-center gap-7 text-sm font-medium md:flex">
+            <nav className="hidden items-center gap-5 text-sm font-medium md:flex">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
@@ -419,6 +421,8 @@ export default function App() {
           <GamesHubView stats={stats} language={language} onSelectGame={handleSelectGame} />
         ) : activeTab === 'tutor' ? (
           <LanguageTutorView language={language} />
+        ) : activeTab === 'video' ? (
+          <VideoSaverView language={language} />
         ) : activeTab === 'calendar' ? (
           <CalendarView stats={stats} language={language} />
         ) : activeTab === 'scores' ? (
@@ -445,7 +449,7 @@ export default function App() {
           aria-label="Mobile navigation"
           className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800/90 bg-[#0B1220]/95 pb-safe backdrop-blur-md md:hidden"
         >
-          <div className="grid h-[60px] grid-cols-5 items-center">
+          <div className="grid h-[60px] grid-cols-6 items-center">
             {navItems.map(({ id, labelNe, labelEn, Icon }) => {
               const isActive = activeTab === id;
               return (

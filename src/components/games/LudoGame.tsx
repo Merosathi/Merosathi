@@ -3,6 +3,7 @@ import { ArrowLeft, Dices, Hand, RotateCcw, ShieldCheck, Trophy, Volume2, Volume
 import type { Language } from '../../types/game';
 import { formatNum } from '../../data/games';
 import { soundFx, triggerHaptic } from '../../utils/sound';
+import { LudoDice3D } from '../LudoDice3D';
 
 interface LudoGameProps {
   totalWins: number;
@@ -200,6 +201,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
   const [tokens, setTokens] = useState<TokenState[][]>(() => createInitialTokens());
   const [turn, setTurn] = useState<ColorIdx>(0);
   const [dice, setDice] = useState<number | null>(null);
+  const [displayDice, setDisplayDice] = useState<number>(6);
   const [rolling, setRolling] = useState(false);
   const [selectedToken, setSelectedToken] = useState<{ p: ColorIdx; t: number } | null>(null);
   const [dragging, setDragging] = useState<{ p: ColorIdx; t: number; x: number; y: number } | null>(
@@ -483,6 +485,7 @@ export const LudoGame: React.FC<LudoGameProps> = ({
       const rolled = 1 + Math.floor(Math.random() * 6);
       window.setTimeout(() => {
         setRolling(false);
+        setDisplayDice(rolled);
         setDice(rolled);
         const valid = tokens[player]
           .map((tok, i) => (canMoveToken(tok, rolled, ludoMode) ? i : -1))
@@ -773,15 +776,15 @@ export const LudoGame: React.FC<LudoGameProps> = ({
           {/* Outer grid base */}
           <rect x="0" y="0" width="300" height="300" fill="#FAF8F5" />
 
-          {/* 4 Base Yards */}
-          <rect x="0" y="0" width="120" height="120" fill="#10B981" />
-          <rect x="14" y="14" width="92" height="92" rx="12" fill="#FFFFFF" stroke="#065F46" strokeWidth="1.5" />
-          <rect x="180" y="0" width="120" height="120" fill="#F59E0B" />
-          <rect x="194" y="14" width="92" height="92" rx="12" fill="#FFFFFF" stroke="#92400E" strokeWidth="1.5" />
-          <rect x="0" y="180" width="120" height="120" fill="#EF4444" />
-          <rect x="14" y="194" width="92" height="92" rx="12" fill="#FFFFFF" stroke="#991B1B" strokeWidth="1.5" />
-          <rect x="180" y="180" width="120" height="120" fill="#3B82F6" />
-          <rect x="194" y="194" width="92" height="92" rx="12" fill="#FFFFFF" stroke="#1E40AF" strokeWidth="1.5" />
+          {/* 4 Base Yards — vivid classic style matching user reference */}
+          <rect x="0" y="0" width="120" height="120" fill="#008A00" />
+          <rect x="14" y="14" width="92" height="92" rx="14" fill="#FFFFFF" stroke="#065F46" strokeWidth="1.4" />
+          <rect x="180" y="0" width="120" height="120" fill="#FACC15" />
+          <rect x="194" y="14" width="92" height="92" rx="14" fill="#FFFFFF" stroke="#A16207" strokeWidth="1.4" />
+          <rect x="0" y="180" width="120" height="120" fill="#FF0000" />
+          <rect x="14" y="194" width="92" height="92" rx="14" fill="#FFFFFF" stroke="#991B1B" strokeWidth="1.4" />
+          <rect x="180" y="180" width="120" height="120" fill="#0EA5E9" />
+          <rect x="194" y="194" width="92" height="92" rx="14" fill="#FFFFFF" stroke="#0369A1" strokeWidth="1.4" />
 
           {/* Outer Track Cells */}
           {OUTER_TRACK.map(([r, c], i) => {
@@ -789,12 +792,12 @@ export const LudoGame: React.FC<LudoGameProps> = ({
               i === 0
                 ? '#FCA5A5'
                 : i === 13
-                  ? '#6EE7B7'
+                  ? '#86EFAC'
                   : i === 26
-                    ? '#FDE68A'
+                    ? '#FEF08A'
                     : i === 39
-                      ? '#93C5FD'
-                      : '#FFFFFF';
+                      ? '#7DD3FC'
+                      : '#ECF6FD';
             return (
               <g key={`track-${i}`}>
                 <rect
@@ -803,8 +806,8 @@ export const LudoGame: React.FC<LudoGameProps> = ({
                   width={cellSize}
                   height={cellSize}
                   fill={fill}
-                  stroke="#94A3B8"
-                  strokeWidth="0.9"
+                  stroke="#0F172A"
+                  strokeWidth="0.95"
                 />
                 {SAFE_TRACK_INDICES.has(i) && (
                   <text
@@ -943,37 +946,70 @@ export const LudoGame: React.FC<LudoGameProps> = ({
             }),
           )}
         </svg>
-      </div>
 
-      {/* Dice Control Bar */}
-      <div className="flex items-center justify-center gap-3">
-        <button
-          type="button"
-          onClick={() => rollDice(turn)}
-          disabled={turn >= humanCount || dice !== null || rolling || winner !== null}
-          className="inline-flex min-h-[50px] items-center gap-2.5 rounded-xl bg-amber-500 px-7 text-sm font-bold text-slate-950 shadow-lg transition-transform active:scale-[0.98] hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-45"
-        >
-          <Dices className={`h-5 w-5 ${rolling ? 'animate-spin' : ''}`} />
-          <span>
-            {rolling
-              ? ne
-                ? 'पासा घुम्दै...'
-                : 'Rolling...'
-              : dice !== null && turn < humanCount
-                ? ne
-                  ? `${seatLabel(turn)}: ${formatNum(dice, 'ne')}`
-                  : `${seatLabel(turn)} rolled ${dice}`
-                : ne
-                  ? `${seatLabel(turn)} · पासा फाल्नुहोस्`
-                  : `${seatLabel(turn)} · Roll Dice`}
-          </span>
-        </button>
-
-        {dice !== null && (
-          <div className="flex h-[50px] w-[50px] items-center justify-center rounded-xl bg-slate-100 font-mono text-2xl font-extrabold text-slate-950 shadow-md ring-2 ring-amber-400">
-            {formatNum(dice, language)}
+        {/* Big Dramatic Color-Matched 3D Rolling Dice Overlay right over Board Center while tumbling */}
+        {rolling && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/15">
+            <LudoDice3D
+              colorIdx={turn}
+              value={displayDice}
+              rolling={true}
+              disabled={true}
+              size={92}
+              ariaLabel="Rolling 3D dice"
+            />
           </div>
         )}
+      </div>
+
+      {/* Interactive 3D Color-Matched Dice Control Bar */}
+      <div className="flex items-center justify-center gap-4 rounded-2xl bg-slate-900/80 px-4 py-3 ring-1 ring-slate-800">
+        <LudoDice3D
+          colorIdx={turn}
+          value={dice ?? displayDice}
+          rolling={rolling}
+          disabled={turn >= humanCount || dice !== null || rolling || winner !== null}
+          onClick={() => rollDice(turn)}
+          size={58}
+          ariaLabel={ne ? '3D पासा फाल्नुहोस्' : 'Roll 3D Dice'}
+        />
+
+        <div className="flex flex-col items-start gap-1.5">
+          <button
+            type="button"
+            onClick={() => rollDice(turn)}
+            disabled={turn >= humanCount || dice !== null || rolling || winner !== null}
+            className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-lg transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
+              turn === 0
+                ? 'bg-rose-600 hover:bg-rose-500'
+                : turn === 1
+                  ? 'bg-emerald-600 hover:bg-emerald-500'
+                  : turn === 2
+                    ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+                    : 'bg-blue-600 hover:bg-blue-500'
+            }`}
+          >
+            <Dices className={`h-4 w-4 ${rolling ? 'animate-spin' : ''}`} />
+            <span>
+              {rolling
+                ? ne
+                  ? 'पासा घुम्दै...'
+                  : 'Rolling...'
+                : dice !== null && turn < humanCount
+                  ? ne
+                    ? `${seatLabel(turn)}: ${formatNum(dice, 'ne')}`
+                    : `${seatLabel(turn)} rolled ${dice}`
+                  : ne
+                    ? `${seatLabel(turn)} · पासा फाल्नुहोस्`
+                    : `${seatLabel(turn)} · Roll Dice`}
+            </span>
+          </button>
+          <span className="text-[11px] text-slate-400">
+            {ne
+              ? '3D पासामै ट्याप गर्नुहोस् — पालोको रङ अनुसार रङ फेरिन्छ!'
+              : 'Tap the 3D dice — color matches the active player!'}
+          </span>
+        </div>
       </div>
 
       {ludoMode === 'free' && (

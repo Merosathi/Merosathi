@@ -3,6 +3,9 @@ import express from 'express';
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
+import dns from 'dns/promises';
+import net from 'net';
+import { Readable } from 'stream';
 import { fileURLToPath } from 'url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI, Modality } from '@google/genai';
@@ -99,9 +102,230 @@ function safeSend(ws: WebSocket, payload: Record<string, unknown>): void {
   }
 }
 
+function isPrivateIp(ip: string): boolean {
+  const clean = ip.toLowerCase().replace(/^\[|\]$/g, '');
+  if (clean.startsWith('::ffff:')) {
+    return isPrivateIp(clean.slice(7));
+  }
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
+    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] >= 224) return true;
+    return false;
+  }
+  if (net.isIPv6(clean)) {
+    return (
+      clean === '::1' ||
+      clean === '::' ||
+      clean.startsWith('fc') ||
+      clean.startsWith('fd') ||
+      clean.startsWith('fe80')
+    );
+  }
+  return true;
+}
+
+function detectSocialPlatform(hostname: string): string | null {
+  const h = hostname.toLowerCase();
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return 'YouTube';
+  if (/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(h)) return 'Facebook';
+  if (/(^|\.)(instagram\.com|instagr\.am)$/.test(h)) return 'Instagram';
+  if (/(^|\.)(tiktok\.com|vm\.tiktok\.com)$/.test(h)) return 'TikTok';
+  if (/(^|\.)(twitter\.com|x\.com)$/.test(h)) return 'X / Twitter';
+  return null;
+}
+
+const DIRECT_MEDIA_EXT_RE = /\.(mp4|webm|mov|m4v|mkv|ogv|mp3|m4a|wav|aac|ogg)(\?|#|$)/i;
+
+async function validatePublicHttpUrl(raw: string): Promise<URL> {
+  const parsed = new URL(raw);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('केवल http/https लिङ्क मात्र स्वीकार्य छ।');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new Error('यो ठेगाना सुरक्षाको कारणले अनुमति छैन।');
+  }
+  if (net.isIP(host)) {
+    if (isPrivateIp(host)) {
+      throw new Error('यो निजी (private) ठेगानामा पहुँच अनुमति छैन।');
+    }
+    return parsed;
+  }
+  const records = await dns.lookup(host, { all: true });
+  if (!records.length || records.some((r) => isPrivateIp(r.address))) {
+    throw new Error('यो लिङ्क सुरक्षित सार्वजनिक सर्भरमा छैन।');
+  }
+  return parsed;
+}
+
+async function fetchSafeWithRedirects(startUrl: string, method: 'HEAD' | 'GET', maxHops = 3) {
+  let current = startUrl;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const validated = await validatePublicHttpUrl(current);
+    const resp = await fetch(validated.toString(), {
+      method,
+      redirect: 'manual',
+      headers:
+        method === 'GET'
+          ? { 'User-Agent': 'MeroSathiMediaSaver/1.0' }
+          : { 'User-Agent': 'MeroSathiMediaSaver/1.0' },
+    });
+    if (resp.status >= 300 && resp.status < 400) {
+      const loc = resp.headers.get('location');
+      if (!loc) return { resp, finalUrl: validated.toString() };
+      current = new URL(loc, validated).toString();
+      continue;
+    }
+    return { resp, finalUrl: validated.toString() };
+  }
+  throw new Error('लिङ्क धेरै पटक redirect भयो।');
+}
+
+function buildSafeFilename(urlStr: string, contentType: string): string {
+  try {
+    const pathname = new URL(urlStr).pathname;
+    const raw = path.basename(pathname).replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (raw && raw.includes('.') && raw.length <= 80) return raw;
+  } catch {
+    // ignore
+  }
+  if (contentType.includes('webm')) return 'video.webm';
+  if (contentType.includes('quicktime')) return 'video.mov';
+  if (contentType.includes('audio/mpeg')) return 'audio.mp3';
+  if (contentType.includes('audio/')) return 'audio.m4a';
+  return 'video.mp4';
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  app.post('/api/media-inspect', async (req, res) => {
+    try {
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      if (!rawUrl) {
+        return res.status(400).json({ error: 'कृपया भिडिओ वा मिडिया लिङ्क paste गर्नुहोस्।' });
+      }
+      let parsed: URL;
+      try {
+        parsed = new URL(rawUrl);
+      } catch {
+        return res.status(400).json({ error: 'मान्य http/https लिङ्क हाल्नुहोस्।' });
+      }
+
+      const platform = detectSocialPlatform(parsed.hostname);
+      if (platform) {
+        return res.status(200).json({
+          supported: false,
+          isPlatformPage: true,
+          platform,
+          message: `${platform} का पेज लिङ्कहरू कपीराइट र सुरक्षा नियमले गर्दा यो सर्भरबाट सिधै डाउनलोड गर्न मिल्दैन। आधिकारिक एपमा "Save" गर्नुहोस् वा सिधै .mp4 / .webm / .mov भिडिओ फाइलको लिङ्क हाल्नुहोस्।`,
+        });
+      }
+
+      const { resp, finalUrl } = await fetchSafeWithRedirects(rawUrl, 'HEAD');
+      if (!resp.ok && resp.status !== 405) {
+        return res.status(400).json({
+          error: 'लिङ्कबाट फाइल जानकारी पढ्न सकिएन। कृपया लिङ्क सार्वजनिक (public) भएको जाँच गर्नुहोस्।',
+        });
+      }
+
+      let contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      let contentLength = Number(resp.headers.get('content-length') || 0);
+
+      // Some servers block HEAD; probe with GET headers only
+      if (resp.status === 405 || !contentType) {
+        const probe = await fetchSafeWithRedirects(finalUrl, 'GET');
+        contentType = (probe.resp.headers.get('content-type') || '').toLowerCase();
+        contentLength = Number(probe.resp.headers.get('content-length') || 0);
+        try {
+          await probe.resp.body?.cancel();
+        } catch {
+          // ignore
+        }
+      }
+
+      const isMedia =
+        contentType.startsWith('video/') ||
+        contentType.startsWith('audio/') ||
+        (contentType.includes('octet-stream') && DIRECT_MEDIA_EXT_RE.test(finalUrl));
+
+      if (!isMedia) {
+        return res.status(200).json({
+          supported: false,
+          isPlatformPage: false,
+          platform: null,
+          message:
+            'यो लिङ्क सिधा भिडिओ/अडियो फाइल होइन (वेबपेज HTML हुन सक्छ)। कृपया .mp4, .webm, .mov वा .mp3 जस्तो सिधा फाइल लिङ्क हाल्नुहोस्।',
+        });
+      }
+
+      return res.json({
+        supported: true,
+        finalUrl,
+        contentType: contentType.split(';')[0].trim() || 'video/mp4',
+        contentLength: Number.isFinite(contentLength) && contentLength > 0 ? contentLength : null,
+        filename: buildSafeFilename(finalUrl, contentType),
+        mediaKind: contentType.startsWith('audio/') ? 'audio' : 'video',
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'लिङ्क जाँच गर्दा समस्या भयो।';
+      return res.status(400).json({ error: msg });
+    }
+  });
+
+  app.get('/api/media-download', async (req, res) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+      if (!rawUrl) {
+        return res.status(400).send('Missing url');
+      }
+      const parsed = new URL(rawUrl);
+      if (detectSocialPlatform(parsed.hostname)) {
+        return res.status(400).send('Direct extraction from this platform is not supported.');
+      }
+
+      const { resp, finalUrl } = await fetchSafeWithRedirects(rawUrl, 'GET');
+      if (!resp.ok || !resp.body) {
+        return res.status(502).send('Could not fetch media stream.');
+      }
+
+      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      const isMedia =
+        contentType.startsWith('video/') ||
+        contentType.startsWith('audio/') ||
+        (contentType.includes('octet-stream') && DIRECT_MEDIA_EXT_RE.test(finalUrl));
+      if (!isMedia) {
+        try {
+          await resp.body.cancel();
+        } catch {
+          // ignore
+        }
+        return res.status(400).send('URL is not a direct video/audio file.');
+      }
+
+      const filename = buildSafeFilename(finalUrl, contentType);
+      const lengthHeader = resp.headers.get('content-length');
+      res.setHeader('Content-Type', contentType.split(';')[0].trim() || 'video/mp4');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      if (lengthHeader) {
+        res.setHeader('Content-Length', lengthHeader);
+      }
+
+      const nodeStream = Readable.fromWeb(resp.body as import('stream/web').ReadableStream);
+      nodeStream.on('error', () => {
+        if (!res.headersSent) res.status(502).end();
+        else res.end();
+      });
+      nodeStream.pipe(res);
+    } catch {
+      if (!res.headersSent) res.status(400).send('Invalid or blocked media URL.');
+    }
+  });
 
   app.post('/api/language-tutor', async (req, res) => {
     try {
