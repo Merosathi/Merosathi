@@ -269,7 +269,15 @@ export const VideoSaverView: React.FC<VideoSaverViewProps> = ({ language }) => {
                     ? 'सिधा मिडिया फाइल फेला परेन'
                     : 'Not a Direct Media File'}
               </div>
-              <p>{result.message}</p>
+              <p>
+                {result.isPlatformPage && result.platform
+                  ? ne
+                    ? `${result.platform} का पेज लिङ्कहरू कपीराइट र सुरक्षा नियमले गर्दा यो सर्भरबाट सिधै डाउनलोड गर्न मिल्दैन। आधिकारिक एपमा "Save" गर्नुहोस् वा सिधै .mp4 / .webm / .mov भिडिओ फाइलको लिङ्क हाल्नुहोस्।`
+                    : `${result.platform} page links cannot be downloaded directly from this server due to platform restrictions and copyright rules. Use the official app Save/Download option, or paste a direct .mp4 / .webm / .mov file link.`
+                  : ne
+                    ? 'यो लिङ्क सिधा भिडिओ/अडियो फाइल होइन (वेबपेज HTML हुन सक्छ)। कृपया .mp4, .webm, .mov वा .mp3 जस्तो सिधा फाइल लिङ्क हाल्नुहोस्।'
+                    : 'This link is not a direct video or audio file (it may be an HTML webpage). Please paste a direct .mp4, .webm, .mov, or .mp3 link.'}
+              </p>
               {result.isPlatformPage && (
                 <ul className="list-inside list-disc space-y-1 text-slate-300">
                   <li>

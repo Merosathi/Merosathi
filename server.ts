@@ -469,10 +469,15 @@ async function startServer() {
     }
   });
 
+  const server = http.createServer(app);
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -486,10 +491,22 @@ async function startServer() {
     }
   }
 
-  const server = http.createServer(app);
-
-  // Real-time Gemini Live Voice WebSocket Bridge
-  const wss = new WebSocketServer({ server, path: '/api/live-tutor' });
+  // Real-time Gemini Live Voice WebSocket Bridge (scoped strictly to /api/live-tutor)
+  const wss = new WebSocketServer({ noServer: true });
+  server.on('upgrade', (req, socket, head) => {
+    try {
+      const pathname = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`).pathname;
+      if (pathname === '/api/live-tutor') {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+      } else if (process.env.DISABLE_HMR === 'true') {
+        socket.destroy();
+      }
+    } catch {
+      socket.destroy();
+    }
+  });
 
   wss.on('connection', async (clientWs, req) => {
     if (!process.env.GEMINI_API_KEY) {
