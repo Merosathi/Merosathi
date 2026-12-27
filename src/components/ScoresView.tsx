@@ -2,6 +2,7 @@ import React from 'react';
 import { Award, CheckCircle2, Lock, Trophy } from 'lucide-react';
 import type { GameId, Language, PlayerStats } from '../types/game';
 import { ACHIEVEMENTS, formatNum, GAMES } from '../data/games';
+import { AdsterraInlineBanner } from './AdsterraAds';
 
 interface ScoresViewProps {
   stats: PlayerStats;
@@ -95,6 +96,8 @@ export const ScoresView: React.FC<ScoresViewProps> = ({
           })}
         </div>
       </section>
+
+      <AdsterraInlineBanner language={language} />
 
       {/* Achievements */}
       <section className="flex flex-col gap-4">

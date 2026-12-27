@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Language } from '../types/game';
 import { soundFx } from '../utils/sound';
+import { AdsterraInlineBanner } from './AdsterraAds';
 
 interface TekmanCalculatorViewProps {
   language: Language;
@@ -881,6 +882,8 @@ export const TekmanCalculatorView: React.FC<TekmanCalculatorViewProps> = ({ lang
           </section>
         </div>
       )}
+
+      <AdsterraInlineBanner language={language} />
     </div>
   );
 };

@@ -119,6 +119,55 @@ export const AdsterraTopBanner: React.FC<{ language: Language }> = ({ language }
 };
 
 /**
+ * Reusable inline responsive Adsterra banner (320×50 mobile / 728×90 desktop)
+ * safe to place inside scrollable sections between cards or views.
+ */
+export const AdsterraInlineBanner: React.FC<{ language: Language; className?: string }> = ({
+  language,
+  className = '',
+}) => {
+  const ne = language === 'ne';
+  return (
+    <aside
+      aria-label={ne ? 'विज्ञापन' : 'Advertisement'}
+      className={`flex w-full flex-col items-center justify-center py-1 ${className}`}
+    >
+      <div className="mb-1 text-[10px] uppercase tracking-widest text-slate-500">
+        {ne ? 'विज्ञापन' : 'Sponsored'}
+      </div>
+
+      {/* Mobile 320×50 */}
+      <div className="flex h-[50px] w-[320px] max-w-full items-center justify-center overflow-hidden rounded-lg bg-slate-900/40 md:hidden">
+        <iframe
+          title="Adsterra Inline 320x50 Banner"
+          srcDoc={BANNER_320X50_HTML}
+          width={320}
+          height={50}
+          scrolling="no"
+          frameBorder={0}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          className="h-[50px] w-[320px] border-0"
+        />
+      </div>
+
+      {/* Desktop / Tablet 728×90 */}
+      <div className="hidden h-[90px] w-[728px] max-w-full items-center justify-center overflow-hidden rounded-xl bg-slate-900/40 md:flex">
+        <iframe
+          title="Adsterra Inline 728x90 Leaderboard"
+          srcDoc={BANNER_728X90_HTML}
+          width={728}
+          height={90}
+          scrolling="no"
+          frameBorder={0}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          className="h-[90px] w-[728px] border-0"
+        />
+      </div>
+    </aside>
+  );
+};
+
+/**
  * Adsterra Native Banner slot injected cleanly via useEffect.
  * Re-initializes safely whenever the user returns from a game back to the hub.
  */

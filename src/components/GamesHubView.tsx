@@ -3,6 +3,7 @@ import { Gamepad2, Play } from 'lucide-react';
 import type { GameCategory, GameId, GameMeta, Language, PlayerStats } from '../types/game';
 import { formatNum, GAMES, HERO_BANNER_IMAGE } from '../data/games';
 import { getPlayerLevel } from '../utils/storage';
+import { AdsterraInlineBanner } from './AdsterraAds';
 
 interface GamesHubViewProps {
   stats: PlayerStats;
@@ -204,6 +205,8 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
         </div>
       </section>
 
+      <AdsterraInlineBanner language={language} />
+
       {/* Interactive Filter Tabs + Grid */}
       <section className="flex flex-col gap-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -229,7 +232,7 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredGames.map((game) => {
+          {filteredGames.map((game, idx) => {
             const best =
               game.id === 'bagh-chal'
                 ? stats.baghChalWins
@@ -237,53 +240,59 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
                   ? stats.chips
                   : stats.bestScores[game.id];
             return (
-              <article
-                key={game.id}
-                onClick={() => onSelectGame(game.id)}
-                className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-slate-900 ring-1 ring-slate-800 transition-colors hover:bg-slate-800/80 hover:ring-slate-700"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-950">
-                  <GameArt game={game} ne={ne} />
-                </div>
-
-                <div className="flex flex-1 flex-col gap-2 p-4">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span>{ne ? game.genreNe : game.genreEn}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{ne ? game.playersNe : game.playersEn}</span>
+              <React.Fragment key={game.id}>
+                <article
+                  onClick={() => onSelectGame(game.id)}
+                  className="group flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-slate-900 ring-1 ring-slate-800 transition-colors hover:bg-slate-800/80 hover:ring-slate-700"
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-950">
+                    <GameArt game={game} ne={ne} />
                   </div>
 
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold text-white leading-snug">
-                      {ne ? game.titleNe : game.titleEn}
-                    </h3>
-                    <span className="font-mono text-xs font-medium tabular-nums text-amber-400 shrink-0">
-                      {game.id === 'call-break'
-                        ? (best / 10).toFixed(1)
-                        : formatNum(best, language)}{' '}
-                      {ne ? game.unitNe : game.unitEn}
-                    </span>
-                  </div>
+                  <div className="flex flex-1 flex-col gap-2 p-4">
+                    <div className="flex items-center gap-2 text-xs text-slate-400">
+                      <span>{ne ? game.genreNe : game.genreEn}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ne ? game.playersNe : game.playersEn}</span>
+                    </div>
 
-                  <p className="text-xs leading-relaxed text-slate-300">
-                    {ne ? game.shortDescNe : game.shortDescEn}
-                  </p>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-display text-lg font-bold text-white leading-snug">
+                        {ne ? game.titleNe : game.titleEn}
+                      </h3>
+                      <span className="font-mono text-xs font-medium tabular-nums text-amber-400 shrink-0">
+                        {game.id === 'call-break'
+                          ? (best / 10).toFixed(1)
+                          : formatNum(best, language)}{' '}
+                        {ne ? game.unitNe : game.unitEn}
+                      </span>
+                    </div>
 
-                  <div className="mt-auto flex items-center justify-end pt-2">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectGame(game.id);
-                      }}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-slate-950 transition-transform active:scale-[0.97] hover:bg-amber-400 whitespace-nowrap shrink-0"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>{ne ? 'खेल्नुहोस्' : 'Play'}</span>
-                    </button>
+                    <p className="text-xs leading-relaxed text-slate-300">
+                      {ne ? game.shortDescNe : game.shortDescEn}
+                    </p>
+
+                    <div className="mt-auto flex items-center justify-end pt-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectGame(game.id);
+                        }}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-amber-500 px-4 text-xs font-semibold text-slate-950 transition-transform active:scale-[0.97] hover:bg-amber-400 whitespace-nowrap shrink-0"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        <span>{ne ? 'खेल्नुहोस्' : 'Play'}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </article>
+                </article>
+                {(idx === 5 || idx === 11) && idx < filteredGames.length - 1 && (
+                  <div className="col-span-full py-1">
+                    <AdsterraInlineBanner language={language} />
+                  </div>
+                )}
+              </React.Fragment>
             );
           })}
         </div>

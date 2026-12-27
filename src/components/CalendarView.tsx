@@ -20,6 +20,7 @@ import {
   WEEKDAYS_FULL_NE,
   WEEKDAYS_NE,
 } from '../utils/nepaliDate';
+import { AdsterraInlineBanner } from './AdsterraAds';
 
 interface CalendarViewProps {
   stats: PlayerStats;
@@ -510,6 +511,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ stats, language }) =
           </section>
         )}
       </div>
+
+      <AdsterraInlineBanner language={language} />
 
       {/* Legend + Selected Date Details & Notes */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
