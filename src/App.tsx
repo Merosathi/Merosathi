@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calculator, Calendar, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import { Calculator, Calendar, Gamepad2, Languages, PlaySquare, Trophy, User, Volume2, VolumeX } from 'lucide-react';
 import type { AppTab, GameId, Language, MusicTrackChoice, MusicTrackId, PlayerStats } from './types/game';
 import {
   DEFAULT_STATS,
@@ -12,6 +12,7 @@ import { bgMusic, getDefaultTrackForGame } from './utils/bgMusic';
 import { GameMusicBar } from './components/GameMusicBar';
 import { GamesHubView } from './components/GamesHubView';
 import { LanguageTutorView } from './components/LanguageTutorView';
+import { VideoFeedView } from './components/VideoFeedView';
 import { TekmanCalculatorView } from './components/TekmanCalculatorView';
 import { CalendarView } from './components/CalendarView';
 import { ScoresView } from './components/ScoresView';
@@ -191,19 +192,20 @@ export default function App() {
     mobileEn?: string;
     Icon: typeof Gamepad2;
   }> = [
-    { id: 'games', labelNe: 'सबै खेल', labelEn: 'All Games', mobileNe: 'खेलहरू', mobileEn: 'Games', Icon: Gamepad2 },
-    { id: 'tutor', labelNe: 'भाषा AI', labelEn: 'AI Tutor', Icon: Languages },
+    { id: 'games', labelNe: 'सबै खेल', labelEn: 'All Games', mobileNe: 'खेल', mobileEn: 'Games', Icon: Gamepad2 },
+    { id: 'video', labelNe: 'भिडिओ', labelEn: 'Videos', mobileNe: 'भिडिओ', mobileEn: 'Video', Icon: PlaySquare },
+    { id: 'tutor', labelNe: 'भाषा AI', labelEn: 'AI Tutor', mobileNe: 'भाषा', mobileEn: 'Tutor', Icon: Languages },
     {
       id: 'calculator',
-      labelNe: 'TEKMAN CALCULATOR',
-      labelEn: 'TEKMAN CALCULATOR',
+      labelNe: 'TEKMAN',
+      labelEn: 'TEKMAN',
       mobileNe: 'TEKMAN',
-      mobileEn: 'TEKMAN',
+      mobileEn: 'Calc',
       Icon: Calculator,
     },
-    { id: 'calendar', labelNe: 'क्यालेन्डर', labelEn: 'Calendar', Icon: Calendar },
-    { id: 'scores', labelNe: 'अंक', labelEn: 'Scores', Icon: Trophy },
-    { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
+    { id: 'calendar', labelNe: 'क्यालेन्डर', labelEn: 'Calendar', mobileNe: 'पात्रो', mobileEn: 'Date', Icon: Calendar },
+    { id: 'scores', labelNe: 'अंक', labelEn: 'Scores', mobileNe: 'अंक', mobileEn: 'Score', Icon: Trophy },
+    { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', mobileNe: 'प्रोफाइल', mobileEn: 'Me', Icon: User },
   ];
 
   const isFullHeightGame =
@@ -465,6 +467,8 @@ export default function App() {
           />
         ) : activeTab === 'games' ? (
           <GamesHubView stats={stats} language={language} onSelectGame={handleSelectGame} />
+        ) : activeTab === 'video' ? (
+          <VideoFeedView language={language} />
         ) : activeTab === 'tutor' ? (
           <LanguageTutorView language={language} />
         ) : activeTab === 'calculator' ? (
@@ -498,7 +502,7 @@ export default function App() {
           aria-label="Mobile navigation"
           className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800/90 bg-[#0B1220]/95 pb-safe backdrop-blur-md md:hidden"
         >
-          <div className="grid h-[60px] grid-cols-6 items-center">
+          <div className="grid h-[60px] grid-cols-7 items-center">
             {navItems.map(({ id, labelNe, labelEn, mobileNe, mobileEn, Icon }) => {
               const isActive = activeTab === id;
               return (
@@ -509,12 +513,12 @@ export default function App() {
                     soundFx.tap();
                     setActiveTab(id);
                   }}
-                  className={`flex min-h-[48px] flex-col items-center justify-center gap-1 transition-colors ${
+                  className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 transition-colors ${
                     isActive ? 'text-amber-400' : 'text-slate-400'
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
-                  <span className="text-[10px] font-medium whitespace-nowrap">
+                  <Icon className="h-[18px] w-[18px]" />
+                  <span className="text-[9.5px] font-medium leading-none whitespace-nowrap">
                     {ne ? (mobileNe ?? labelNe) : (mobileEn ?? labelEn)}
                   </span>
                 </button>

@@ -327,6 +327,200 @@ async function startServer() {
     }
   });
 
+  // --- Live Auto-Updating YouTube Feed API (zero API key, zero mock data) ---
+  interface YtVideoItem {
+    id: string;
+    title: string;
+    channel: string;
+    duration: string;
+    views: string;
+    published: string;
+    thumbnail: string;
+    url: string;
+    category: string;
+  }
+
+  const ytCache = new Map<string, { ts: number; items: YtVideoItem[] }>();
+  const YT_CACHE_TTL_MS = 12 * 60 * 1000;
+
+  const YT_CATEGORY_QUERIES: Record<string, { query: string; sortRecent?: boolean }> = {
+    awareness: { query: 'nepali awareness video जनचेतनामूलक भिडियो', sortRecent: true },
+    telefilm: { query: 'new nepali telefilm short movie', sortRecent: true },
+    film: { query: 'nepali full movie', sortRecent: false },
+    documentary: { query: 'nepal documentary nepali', sortRecent: false },
+  };
+
+  function decodeXmlEntities(str: string): string {
+    return str
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;|&apos;/g, "'");
+  }
+
+  function extractYtInitialDataVideos(html: string, category: string, maxItems = 20): YtVideoItem[] {
+    const marker = 'var ytInitialData = ';
+    const startIdx = html.indexOf(marker);
+    if (startIdx === -1) return [];
+    const jsonStart = startIdx + marker.length;
+    const endIdx = html.indexOf(';</script>', jsonStart);
+    if (endIdx === -1) return [];
+
+    let data: unknown;
+    try {
+      data = JSON.parse(html.slice(jsonStart, endIdx));
+    } catch {
+      return [];
+    }
+
+    const items: YtVideoItem[] = [];
+    const seen = new Set<string>();
+
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== 'object' || items.length >= maxItems) return;
+      if (Array.isArray(node)) {
+        for (const el of node) walk(el);
+        return;
+      }
+      const obj = node as Record<string, unknown>;
+      const vr = obj.videoRenderer as Record<string, unknown> | undefined;
+      if (vr && typeof vr.videoId === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(vr.videoId)) {
+        const id = vr.videoId;
+        if (!seen.has(id)) {
+          seen.add(id);
+          const titleObj = vr.title as { runs?: Array<{ text?: string }>; simpleText?: string } | undefined;
+          const title =
+            titleObj?.runs?.map((r) => r.text ?? '').join('').trim() ||
+            titleObj?.simpleText ||
+            '';
+          const ownerObj = (vr.ownerText || vr.longBylineText) as
+            | { runs?: Array<{ text?: string }> }
+            | undefined;
+          const channel = ownerObj?.runs?.[0]?.text?.trim() || 'YouTube';
+          const durObj = vr.lengthText as { simpleText?: string } | undefined;
+          const viewsObj = vr.shortViewCountText as { simpleText?: string } | undefined;
+          const pubObj = vr.publishedTimeText as { simpleText?: string } | undefined;
+          if (title) {
+            items.push({
+              id,
+              title,
+              channel,
+              duration: durObj?.simpleText || '',
+              views: viewsObj?.simpleText || '',
+              published: pubObj?.simpleText || '',
+              thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+              url: `https://www.youtube.com/watch?v=${id}`,
+              category,
+            });
+          }
+        }
+      }
+      for (const value of Object.values(obj)) {
+        walk(value);
+      }
+    };
+
+    walk(data);
+    return items;
+  }
+
+  function parseYouTubeAtomFeed(xml: string, category: string): YtVideoItem[] {
+    const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+    const items: YtVideoItem[] = [];
+    for (const entry of entries) {
+      const idMatch = entry.match(/<yt:videoId>([a-zA-Z0-9_-]{11})<\/yt:videoId>/);
+      if (!idMatch) continue;
+      const id = idMatch[1];
+      const titleMatch = entry.match(/<title>([\s\S]*?)<\/title>/);
+      const authorMatch = entry.match(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/);
+      const pubMatch = entry.match(/<published>([\s\S]*?)<\/published>/);
+      const publishedRaw = pubMatch?.[1]?.trim() || '';
+      const published = publishedRaw ? publishedRaw.slice(0, 10) : '';
+      items.push({
+        id,
+        title: decodeXmlEntities(titleMatch?.[1]?.trim() || 'YouTube Video'),
+        channel: decodeXmlEntities(authorMatch?.[1]?.trim() || 'YouTube Channel'),
+        duration: '',
+        views: '',
+        published,
+        thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        url: `https://www.youtube.com/watch?v=${id}`,
+        category,
+      });
+    }
+    return items;
+  }
+
+  app.get('/api/youtube-feed', async (req, res) => {
+    try {
+      const rawCategory = typeof req.query.category === 'string' ? req.query.category : 'awareness';
+      const category = YT_CATEGORY_QUERIES[rawCategory] ? rawCategory : 'awareness';
+      const customQuery = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 90) : '';
+      const customChannelId =
+        typeof req.query.channelId === 'string' ? req.query.channelId.trim() : '';
+      const forceRefresh = req.query.refresh === '1';
+
+      const cacheKey = customChannelId
+        ? `ch:${customChannelId}`
+        : `cat:${category}:q:${customQuery.toLowerCase()}`;
+
+      const cached = ytCache.get(cacheKey);
+      if (!forceRefresh && cached && Date.now() - cached.ts < YT_CACHE_TTL_MS) {
+        return res.json({ items: cached.items, cached: true, updatedAt: cached.ts });
+      }
+
+      let items: YtVideoItem[] = [];
+
+      // Official public YouTube Atom RSS feed for a specific channel ID
+      if (customChannelId) {
+        if (!/^UC[a-zA-Z0-9_-]{20,26}$/.test(customChannelId)) {
+          return res.status(400).json({ error: 'मान्य YouTube Channel ID (UC...) हाल्नुहोस्।' });
+        }
+        const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(
+          customChannelId,
+        )}`;
+        const resp = await fetch(feedUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MeroSathi/1.0)' },
+        });
+        if (!resp.ok) {
+          return res.status(502).json({ error: 'YouTube च्यानल फिड लोड हुन सकेन।' });
+        }
+        const xml = await resp.text();
+        items = parseYouTubeAtomFeed(xml, category);
+      } else {
+        const cfg = YT_CATEGORY_QUERIES[category];
+        const query = customQuery || cfg.query;
+        // sp=CAI%253D asks YouTube to sort results by upload date (auto-updates with newest uploads)
+        const spParam = !customQuery && cfg.sortRecent ? '&sp=CAI%253D' : '';
+        const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+          query,
+        )}${spParam}&hl=en&gl=NP`;
+
+        const resp = await fetch(searchUrl, {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            'Accept-Language': 'en-US,en;q=0.9',
+          },
+        });
+        if (!resp.ok) {
+          return res.status(502).json({ error: 'YouTube बाट भिडिओ लोड हुन सकेन।' });
+        }
+        const html = await resp.text();
+        items = extractYtInitialDataVideos(html, category, 20);
+      }
+
+      const now = Date.now();
+      if (items.length > 0) {
+        ytCache.set(cacheKey, { ts: now, items });
+      }
+      return res.json({ items, cached: false, updatedAt: now });
+    } catch {
+      return res.status(502).json({ error: 'YouTube जडानमा समस्या भयो। कृपया फेरि प्रयास गर्नुहोस्।' });
+    }
+  });
+
   app.post('/api/language-tutor', async (req, res) => {
     try {
       if (!process.env.GEMINI_API_KEY) {
