@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import type { Language } from '../types/game';
 import { soundFx } from '../utils/sound';
-import { AdsterraInlineBanner } from './AdsterraAds';
+import { AdsterraInlineBanner, AdsterraPreRollOverlay } from './AdsterraAds';
 
 interface VideoFeedViewProps {
   language: Language;
@@ -79,6 +79,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
   const [searchInput, setSearchInput] = useState<string>('');
   const [activeQuery, setActiveQuery] = useState<string>('');
   const [playingId, setPlayingId] = useState<string | null>(null);
+  const [preRollId, setPreRollId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [savedVideos, setSavedVideos] = useState<VideoItem[]>(() => loadSavedVideos());
@@ -110,6 +111,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
       setLoading(true);
       setError('');
       setPlayingId(null);
+      setPreRollId(null);
 
       try {
         const params = new URLSearchParams({ category });
@@ -178,6 +180,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
             const vid = (entry.target as HTMLElement).dataset.vid;
             if (Number.isFinite(idx)) setVisibleIndex(idx);
             setPlayingId((prev) => (prev && prev !== vid ? null : prev));
+            setPreRollId((prev) => (prev && prev !== vid ? null : prev));
           }
         }
       },
@@ -499,6 +502,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
           >
             {videos.map((v, idx) => {
               const isPlaying = playingId === v.id;
+              const isPreRoll = preRollId === v.id && !isPlaying;
               const saved = isSaved(v.id);
               const copied = copiedId === v.id;
               return (
@@ -512,8 +516,18 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                   data-idx={idx}
                   className="relative flex h-full w-full snap-start snap-always flex-col justify-center overflow-hidden bg-slate-950"
                 >
-                  {/* Video Player or High-Res Thumbnail */}
-                  {isPlaying ? (
+                  {/* Adsterra Pre-Roll Skip Ad, Video Player, or Thumbnail */}
+                  {isPreRoll ? (
+                    <AdsterraPreRollOverlay
+                      language={language}
+                      videoTitle={v.title}
+                      thumbnail={v.thumbnail}
+                      onComplete={() => {
+                        setPreRollId(null);
+                        setPlayingId(v.id);
+                      }}
+                    />
+                  ) : isPlaying ? (
                     <iframe
                       title={v.title}
                       src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
@@ -526,7 +540,8 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                       type="button"
                       onClick={() => {
                         soundFx.tap();
-                        setPlayingId(v.id);
+                        setPlayingId(null);
+                        setPreRollId(v.id);
                       }}
                       className="group relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-left"
                     >
@@ -666,7 +681,8 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                   onClick={() => {
                     soundFx.tap();
                     setViewMode('shorts');
-                    setPlayingId(v.id);
+                    setPlayingId(null);
+                    setPreRollId(v.id);
                     window.setTimeout(() => {
                       cardRefs.current.get(v.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }, 80);

@@ -167,6 +167,120 @@ export const AdsterraInlineBanner: React.FC<{ language: Language; className?: st
   );
 };
 
+interface AdsterraPreRollOverlayProps {
+  language: Language;
+  videoTitle: string;
+  thumbnail: string;
+  onComplete: () => void;
+}
+
+/**
+ * Clean 5-second Adsterra pre-roll interstitial card displayed before a video starts.
+ * Shows an isolated 320×50 Adsterra banner with a progress bar, unlocks the Skip Ad
+ * button after 3 seconds, and auto-starts the video at 5 seconds.
+ */
+export const AdsterraPreRollOverlay: React.FC<AdsterraPreRollOverlayProps> = ({
+  language,
+  videoTitle,
+  thumbnail,
+  onComplete,
+}) => {
+  const ne = language === 'ne';
+  const totalSec = 5;
+  const skipUnlockSec = 3;
+  const [elapsed, setElapsed] = React.useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setElapsed((prev) => {
+        const next = prev + 1;
+        if (next >= totalSec) {
+          window.clearInterval(timer);
+          window.setTimeout(onComplete, 0);
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [onComplete]);
+
+  const remaining = Math.max(0, totalSec - elapsed);
+  const canSkip = elapsed >= skipUnlockSec;
+  const skipWait = Math.max(0, skipUnlockSec - elapsed);
+  const progressPct = Math.min(100, (elapsed / totalSec) * 100);
+
+  return (
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-slate-950 p-4 text-center">
+      {/* Soft blurred preview background */}
+      <img
+        src={thumbnail}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-20 blur-md"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/80 to-slate-950/95" />
+
+      {/* Top label + countdown */}
+      <div className="relative z-10 mb-5 flex w-full max-w-[340px] items-center justify-between text-[11px] font-medium text-slate-300">
+        <span className="uppercase tracking-widest text-amber-400">
+          {ne ? 'विज्ञापन · Adsterra' : 'Ad · Sponsored'}
+        </span>
+        <span className="font-mono tabular-nums text-slate-200">
+          {ne ? `${remaining} सेकेन्डमा सुरु` : `Starts in ${remaining}s`}
+        </span>
+      </div>
+
+      {/* Sandboxed Adsterra Banner Card */}
+      <div className="relative z-10 flex w-full max-w-[344px] flex-col items-center gap-3 rounded-2xl bg-slate-900/90 p-3 ring-1 ring-amber-500/35 shadow-2xl">
+        <div className="flex h-[50px] w-[320px] max-w-full items-center justify-center overflow-hidden rounded-lg bg-black/50">
+          <iframe
+            title="Adsterra Pre-Roll Banner"
+            srcDoc={BANNER_320X50_HTML}
+            width={320}
+            height={50}
+            scrolling="no"
+            frameBorder={0}
+            sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+            className="h-[50px] w-[320px] border-0"
+          />
+        </div>
+        <p className="line-clamp-2 text-xs text-slate-300">
+          {ne ? `अब खुल्दै: ${videoTitle}` : `Up next: ${videoTitle}`}
+        </p>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="relative z-10 mt-5 h-1 w-full max-w-[340px] overflow-hidden rounded-full bg-slate-800">
+        <div
+          className="h-full rounded-full bg-amber-400 transition-all duration-1000 ease-linear"
+          style={{ width: `${Math.max(10, progressPct)}%` }}
+        />
+      </div>
+
+      {/* Skip Ad Button */}
+      <button
+        type="button"
+        disabled={!canSkip}
+        onClick={onComplete}
+        className={`relative z-10 mt-5 inline-flex min-h-[42px] items-center justify-center rounded-xl px-5 text-xs font-bold transition-all ${
+          canSkip
+            ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 hover:bg-amber-400 cursor-pointer'
+            : 'bg-slate-800/90 text-slate-400 ring-1 ring-slate-700 cursor-wait'
+        }`}
+      >
+        {canSkip
+          ? ne
+            ? 'विज्ञापन स्किप गर्नुहोस् →'
+            : 'Skip Ad →'
+          : ne
+            ? `स्किप एड (${skipWait}s)`
+            : `Skip Ad in ${skipWait}s`}
+      </button>
+    </div>
+  );
+};
+
 /**
  * Adsterra Native Banner slot injected cleanly via useEffect.
  * Re-initializes safely whenever the user returns from a game back to the hub.
