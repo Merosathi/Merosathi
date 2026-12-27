@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Calendar, Download, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
+import { Calculator, Calendar, Gamepad2, Languages, Trophy, User, Volume2, VolumeX } from 'lucide-react';
 import type { AppTab, GameId, Language, MusicTrackChoice, MusicTrackId, PlayerStats } from './types/game';
 import {
   DEFAULT_STATS,
@@ -12,7 +12,7 @@ import { bgMusic, getDefaultTrackForGame } from './utils/bgMusic';
 import { GameMusicBar } from './components/GameMusicBar';
 import { GamesHubView } from './components/GamesHubView';
 import { LanguageTutorView } from './components/LanguageTutorView';
-import { VideoSaverView } from './components/VideoSaverView';
+import { TekmanCalculatorView } from './components/TekmanCalculatorView';
 import { CalendarView } from './components/CalendarView';
 import { ScoresView } from './components/ScoresView';
 import { ProfileView } from './components/ProfileView';
@@ -182,10 +182,24 @@ export default function App() {
     [],
   );
 
-  const navItems: Array<{ id: AppTab; labelNe: string; labelEn: string; Icon: typeof Gamepad2 }> = [
-    { id: 'games', labelNe: 'खेलहरू', labelEn: 'Games', Icon: Gamepad2 },
+  const navItems: Array<{
+    id: AppTab;
+    labelNe: string;
+    labelEn: string;
+    mobileNe?: string;
+    mobileEn?: string;
+    Icon: typeof Gamepad2;
+  }> = [
+    { id: 'games', labelNe: 'सबै खेल', labelEn: 'All Games', mobileNe: 'खेलहरू', mobileEn: 'Games', Icon: Gamepad2 },
     { id: 'tutor', labelNe: 'भाषा AI', labelEn: 'AI Tutor', Icon: Languages },
-    { id: 'video', labelNe: 'भिडिओ', labelEn: 'Video', Icon: Download },
+    {
+      id: 'calculator',
+      labelNe: 'TEKMAN CALCULATOR',
+      labelEn: 'TEKMAN CALCULATOR',
+      mobileNe: 'TEKMAN',
+      mobileEn: 'TEKMAN',
+      Icon: Calculator,
+    },
     { id: 'calendar', labelNe: 'क्यालेन्डर', labelEn: 'Calendar', Icon: Calendar },
     { id: 'scores', labelNe: 'अंक', labelEn: 'Scores', Icon: Trophy },
     { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
@@ -220,7 +234,7 @@ export default function App() {
       {/* Compact Sticky Top Bar */}
       {!activeGame && (
         <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#0B1220]/90 pt-safe backdrop-blur-md">
-          <div className="mx-auto flex h-[52px] w-full max-w-6xl items-center justify-between gap-8 px-4 md:h-16 md:px-6">
+          <div className="mx-auto flex h-[52px] w-full max-w-6xl items-center justify-between gap-4 px-4 md:h-16 md:px-6 lg:gap-8">
             <button
               type="button"
               onClick={() => setActiveTab('games')}
@@ -229,7 +243,7 @@ export default function App() {
               {ne ? 'मेरो साथी' : 'Mero Sathi'}
             </button>
 
-            <nav className="hidden items-center gap-5 text-sm font-medium md:flex">
+            <nav className="hidden items-center gap-3 text-xs font-medium md:flex lg:gap-5 lg:text-sm">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
@@ -449,8 +463,8 @@ export default function App() {
           <GamesHubView stats={stats} language={language} onSelectGame={handleSelectGame} />
         ) : activeTab === 'tutor' ? (
           <LanguageTutorView language={language} />
-        ) : activeTab === 'video' ? (
-          <VideoSaverView language={language} />
+        ) : activeTab === 'calculator' ? (
+          <TekmanCalculatorView language={language} />
         ) : activeTab === 'calendar' ? (
           <CalendarView stats={stats} language={language} />
         ) : activeTab === 'scores' ? (
@@ -478,7 +492,7 @@ export default function App() {
           className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-800/90 bg-[#0B1220]/95 pb-safe backdrop-blur-md md:hidden"
         >
           <div className="grid h-[60px] grid-cols-6 items-center">
-            {navItems.map(({ id, labelNe, labelEn, Icon }) => {
+            {navItems.map(({ id, labelNe, labelEn, mobileNe, mobileEn, Icon }) => {
               const isActive = activeTab === id;
               return (
                 <button
@@ -493,8 +507,8 @@ export default function App() {
                   }`}
                 >
                   <Icon className="h-5 w-5" />
-                  <span className="text-[11px] font-medium whitespace-nowrap">
-                    {ne ? labelNe : labelEn}
+                  <span className="text-[10px] font-medium whitespace-nowrap">
+                    {ne ? (mobileNe ?? labelNe) : (mobileEn ?? labelEn)}
                   </span>
                 </button>
               );

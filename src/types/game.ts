@@ -19,7 +19,7 @@ export type GameCategory = 'all' | 'traditional' | 'cards' | 'adventure' | 'brai
 
 export type GameState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER';
 
-export type AppTab = 'games' | 'tutor' | 'video' | 'calendar' | 'scores' | 'profile';
+export type AppTab = 'games' | 'tutor' | 'calculator' | 'calendar' | 'scores' | 'profile';
 
 export type Language = 'en' | 'ne';
 

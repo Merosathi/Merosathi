@@ -141,29 +141,29 @@ export const GamesHubView: React.FC<GamesHubViewProps> = ({
             </div>
             <h1 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight text-white [text-wrap:balance] sm:text-4xl md:text-[2.6rem]">
               {ne
-                ? 'हिमाल रोयाल, मिठाई म्याचदेखि बाघ-चाल र ताससम्म'
-                : 'Himal Royale, Mithai Match, Bagh-Chal & Cards'}
+                ? 'स्वास्तिका पियानो, काठमाडौं राइडदेखि बाघ-चाल र ताससम्म'
+                : 'Swastika Piano, Kathmandu Ride, Bagh-Chal & Cards'}
             </h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-200 sm:text-[15px]">
               {ne
-                ? 'दौरा सुरुवालमा हिमाल रोयाल, नेपाली क्यान्डी क्रस (मिठाई म्याच), बाघ-चाल, डण्डी बियो, लुडो, कार रेसिङ, आइक्यु टेस्ट र ५ तासका खेलहरू — साथमा क्यालेन्डर पनि।'
-                : 'Play 13 games: Himal Royale (Daura Suruwal), Mithai Match (Nepali Candy Crush), Bagh-Chal, Dandi Biyo, Ludo, Everest Climb, Car Racing, IQ Test & 5 card games — plus a Calendar.'}
+                ? `सबै ${formatNum(GAMES.length, 'ne')} खेल एउटै ठाउँमा: स्वास्तिका पियानो, काठमाडौं मोटरसाइकल राइड, हिमाल रोयाल, मिठाई म्याच, बाघ-चाल, डण्डी बियो, लुडो, कार रेसिङ, आइक्यु टेस्ट र ५ तासका खेलहरू।`
+                : `All ${GAMES.length} games in one tab: Swastika Piano, Kathmandu Bike Rush, Himal Royale, Mithai Match, Bagh-Chal, Dandi Biyo, Ludo, Everest Climb, Car Racing, IQ Test & 5 card games.`}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={() => onSelectGame('himal-royale')}
+                onClick={() => onSelectGame('swastika-piano')}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-semibold text-slate-950 transition-transform active:scale-[0.98] hover:bg-amber-400 whitespace-nowrap shrink-0"
               >
                 <Play className="h-4 w-4 fill-current" />
-                <span>{ne ? 'हिमाल रोयाल खेल्नुहोस्' : 'Play Himal Royale'}</span>
+                <span>{ne ? 'स्वास्तिका पियानो बजाउनुहोस्' : 'Open Swastika Piano'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => onSelectGame('mithai-match')}
+                onClick={() => onSelectGame('kathmandu-ride')}
                 className="inline-flex min-h-[48px] items-center px-2 text-sm font-medium text-amber-300 underline-offset-4 hover:text-amber-200 hover:underline whitespace-nowrap shrink-0"
               >
-                {ne ? 'मिठाई म्याच खोल्नुहोस्' : 'Open Mithai Match'}
+                {ne ? 'काठमाडौं राइड खेल्नुहोस्' : 'Play Kathmandu Ride'}
               </button>
             </div>
           </div>
