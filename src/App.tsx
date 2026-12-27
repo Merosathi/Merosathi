@@ -20,6 +20,7 @@ import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { AdsterraNativeBanner, AdsterraTopBanner } from './components/AdsterraAds';
+import { FloatingMiniVideo, type MiniVideoItem } from './components/FloatingMiniVideo';
 import { SwastikaPianoGame } from './components/games/SwastikaPianoGame';
 import { KathmanduRideGame } from './components/games/KathmanduRideGame';
 import { HimalRoyaleGame } from './components/games/HimalRoyaleGame';
@@ -41,6 +42,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('games');
   const [activeGame, setActiveGame] = useState<GameId | null>(null);
   const [previewTrack, setPreviewTrack] = useState<MusicTrackId | null>(null);
+  const [miniVideo, setMiniVideo] = useState<MiniVideoItem | null>(null);
 
   const language: Language = stats.language;
   const ne = language === 'ne';
@@ -468,7 +470,13 @@ export default function App() {
         ) : activeTab === 'games' ? (
           <GamesHubView stats={stats} language={language} onSelectGame={handleSelectGame} />
         ) : activeTab === 'video' ? (
-          <VideoFeedView language={language} />
+          <VideoFeedView
+            language={language}
+            onPopOutMini={(video) => {
+              soundFx.tap();
+              setMiniVideo(video);
+            }}
+          />
         ) : activeTab === 'tutor' ? (
           <LanguageTutorView language={language} />
         ) : activeTab === 'calculator' ? (
@@ -526,6 +534,18 @@ export default function App() {
             })}
           </div>
         </nav>
+      )}
+      {miniVideo && (
+        <FloatingMiniVideo
+          video={miniVideo}
+          language={language}
+          onClose={() => setMiniVideo(null)}
+          onExpandToTab={() => {
+            setMiniVideo(null);
+            setActiveGame(null);
+            setActiveTab('video');
+          }}
+        />
       )}
       <OfflineIndicator language={language} />
     </div>

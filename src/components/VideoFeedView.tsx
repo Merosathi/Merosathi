@@ -10,6 +10,9 @@ import {
   Grid3X3,
   Heart,
   LayoutList,
+  Maximize2,
+  Minimize2,
+  PictureInPicture2,
   Play,
   Plus,
   RefreshCw,
@@ -21,9 +24,11 @@ import {
 import type { Language } from '../types/game';
 import { soundFx } from '../utils/sound';
 import { AdsterraInlineBanner, AdsterraPreRollOverlay } from './AdsterraAds';
+import type { MiniVideoItem } from './FloatingMiniVideo';
 
 interface VideoFeedViewProps {
   language: Language;
+  onPopOutMini?: (video: MiniVideoItem) => void;
 }
 
 type VideoSubTab = 'awareness' | 'telefilm' | 'film' | 'documentary' | 'saved';
@@ -68,7 +73,7 @@ function loadSavedVideos(): VideoItem[] {
   }
 }
 
-export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
+export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language, onPopOutMini }) => {
   const ne = language === 'ne';
 
   const [subTab, setSubTab] = useState<VideoSubTab>('awareness');
@@ -81,6 +86,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [preRollId, setPreRollId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [savedVideos, setSavedVideos] = useState<VideoItem[]>(() => loadSavedVideos());
 
@@ -97,6 +103,7 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
 
   const feedContainerRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const autoPlayEnabledRef = useRef<boolean>(false);
   const [visibleIndex, setVisibleIndex] = useState<number>(0);
 
   const fetchVideos = useCallback(
@@ -166,7 +173,22 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
     }
   }, [subTab, savedVideos]);
 
-  // Track which Shorts card is centered so off-screen playing iframes stop automatically
+  // Lock background scroll & support Escape key while in full-screen Shorts mode
+  useEffect(() => {
+    if (!isFullScreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullScreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isFullScreen]);
+
+  // Track which Shorts card is centered so hand-scrolling immediately auto-plays the active video
   useEffect(() => {
     if (viewMode !== 'shorts' || videos.length === 0) return;
     const container = feedContainerRef.current;
@@ -175,21 +197,38 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
             const idx = Number((entry.target as HTMLElement).dataset.idx);
             const vid = (entry.target as HTMLElement).dataset.vid;
             if (Number.isFinite(idx)) setVisibleIndex(idx);
-            setPlayingId((prev) => (prev && prev !== vid ? null : prev));
-            setPreRollId((prev) => (prev && prev !== vid ? null : prev));
+            if (vid && autoPlayEnabledRef.current) {
+              setPreRollId((prev) => (prev && prev !== vid ? null : prev));
+              setPlayingId(vid);
+            } else {
+              setPlayingId((prev) => (prev && prev !== vid ? null : prev));
+              setPreRollId((prev) => (prev && prev !== vid ? null : prev));
+            }
           }
         }
       },
-      { root: container, threshold: [0.65] },
+      { root: container, threshold: [0.55] },
     );
 
     cardRefs.current.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [viewMode, videos]);
+  }, [viewMode, videos, isFullScreen]);
+
+  // Show Adsterra Skip Ad every 5 minutes during active video playback (never at the start)
+  useEffect(() => {
+    if (!playingId || preRollId) return;
+    const FIVE_MINUTES_MS = 5 * 60 * 1000;
+    const activeVid = playingId;
+    const timer = window.setTimeout(() => {
+      setPlayingId(null);
+      setPreRollId(activeVid);
+    }, FIVE_MINUTES_MS);
+    return () => window.clearTimeout(timer);
+  }, [playingId, preRollId]);
 
   const handleCopyLink = useCallback(async (video: VideoItem) => {
     soundFx.tap();
@@ -232,9 +271,13 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
     const clamped = Math.max(0, Math.min(videos.length - 1, nextIdx));
     const targetVideo = videos[clamped];
     if (!targetVideo) return;
+    soundFx.tap();
+    autoPlayEnabledRef.current = true;
     const el = cardRefs.current.get(targetVideo.id);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setVisibleIndex(clamped);
+    setPreRollId(null);
+    setPlayingId(targetVideo.id);
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -494,11 +537,52 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
           </p>
         </div>
       ) : viewMode === 'shorts' ? (
-        /* TikTok / YouTube Shorts Vertical Snap-Scroll Theater */
-        <div className="relative mx-auto flex w-full max-w-[460px] flex-col items-center">
+        /* TikTok / YouTube Shorts Vertical Snap-Scroll Theater (Regular or Edge-to-Edge Full Screen) */
+        <div
+          className={
+            isFullScreen
+              ? 'fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col bg-black'
+              : 'relative mx-auto flex w-full max-w-[460px] flex-col items-center'
+          }
+        >
+          {/* Floating Exit / Controls bar when in Full Screen */}
+          {isFullScreen && (
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent px-4 pb-6 pt-safe pt-3">
+              <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+                <span className="text-amber-400">
+                  {SUB_TABS.find((t) => t.id === subTab)?.[ne ? 'labelNe' : 'labelEn']}
+                </span>
+                <span className="font-mono opacity-75">
+                  {visibleIndex + 1}/{videos.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFullScreen(false)}
+                className="pointer-events-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-black/70 px-3.5 text-xs font-semibold text-white ring-1 ring-white/20 backdrop-blur-md hover:bg-amber-500 hover:text-slate-950"
+              >
+                <Minimize2 className="h-4 w-4" />
+                <span>{ne ? 'सानो बनाऊ' : 'Exit Full'}</span>
+              </button>
+            </div>
+          )}
+
           <div
             ref={feedContainerRef}
-            className="h-[calc(100dvh-230px)] min-h-[470px] max-h-[760px] w-full snap-y snap-mandatory overflow-y-auto rounded-3xl bg-black ring-1 ring-slate-800 shadow-2xl scroll-smooth"
+            onScroll={() => {
+              autoPlayEnabledRef.current = true;
+            }}
+            onTouchStart={() => {
+              autoPlayEnabledRef.current = true;
+            }}
+            onWheel={() => {
+              autoPlayEnabledRef.current = true;
+            }}
+            className={
+              isFullScreen
+                ? 'h-full w-full snap-y snap-mandatory overflow-y-auto bg-black scroll-smooth'
+                : 'h-[calc(100dvh-230px)] min-h-[470px] max-h-[760px] w-full snap-y snap-mandatory overflow-y-auto rounded-3xl bg-black ring-1 ring-slate-800 shadow-2xl scroll-smooth'
+            }
           >
             {videos.map((v, idx) => {
               const isPlaying = playingId === v.id;
@@ -533,15 +617,20 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                       src={`https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
-                      className="h-[58%] w-full border-0 bg-black sm:h-[62%]"
+                      className={
+                        isFullScreen
+                          ? 'h-full w-full border-0 bg-black'
+                          : 'h-[58%] w-full border-0 bg-black sm:h-[62%]'
+                      }
                     />
                   ) : (
                     <button
                       type="button"
                       onClick={() => {
                         soundFx.tap();
-                        setPlayingId(null);
-                        setPreRollId(v.id);
+                        autoPlayEnabledRef.current = true;
+                        setPreRollId(null);
+                        setPlayingId(v.id);
                       }}
                       className="group relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-left"
                     >
@@ -558,15 +647,33 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                     </button>
                   )}
 
-                  {/* Top subtle index & category */}
-                  <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-                    <span className="text-amber-400">
-                      {SUB_TABS.find((t) => t.id === subTab)?.[ne ? 'labelNe' : 'labelEn']}
-                    </span>
-                    <span className="opacity-60">
-                      {idx + 1}/{videos.length}
-                    </span>
-                  </div>
+                  {/* Top subtle index & Fullscreen button (normal mode) */}
+                  {!isFullScreen && (
+                    <div className="absolute inset-x-3 top-3 z-20 flex items-center justify-between">
+                      <div className="pointer-events-none flex items-center gap-2 rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+                        <span className="text-amber-400">
+                          {SUB_TABS.find((t) => t.id === subTab)?.[ne ? 'labelNe' : 'labelEn']}
+                        </span>
+                        <span className="opacity-60">
+                          {idx + 1}/{videos.length}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundFx.tap();
+                          autoPlayEnabledRef.current = true;
+                          setPlayingId(v.id);
+                          setPreRollId(null);
+                          setIsFullScreen(true);
+                        }}
+                        className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-black/65 px-3 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-400/40 backdrop-blur-sm hover:bg-amber-500 hover:text-slate-950"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                        <span>{ne ? 'फुल स्क्रिन' : 'Full Screen'}</span>
+                      </button>
+                    </div>
+                  )}
 
                   {/* Right Vertical Shorts/TikTok Action Rail */}
                   <div className="absolute bottom-24 right-3 z-20 flex flex-col items-center gap-3.5">
@@ -605,6 +712,28 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                       </span>
                       <span className="text-[10px] font-semibold text-white drop-shadow">
                         {saved ? (ne ? 'सेभ भयो' : 'Saved') : ne ? 'सेभ' : 'Save'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPlayingId(null);
+                        setPreRollId(null);
+                        onPopOutMini?.({
+                          id: v.id,
+                          title: v.title,
+                          channel: v.channel,
+                          url: v.url,
+                        });
+                      }}
+                      className="flex flex-col items-center gap-1"
+                    >
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md hover:bg-teal-500 hover:text-slate-950">
+                        <PictureInPicture2 className="h-5 w-5" />
+                      </span>
+                      <span className="text-[10px] font-semibold text-white drop-shadow">
+                        {ne ? 'पोर्टेबल' : 'Mini'}
                       </span>
                     </button>
 
@@ -680,9 +809,10 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                   type="button"
                   onClick={() => {
                     soundFx.tap();
+                    autoPlayEnabledRef.current = true;
                     setViewMode('shorts');
-                    setPlayingId(null);
-                    setPreRollId(v.id);
+                    setPreRollId(null);
+                    setPlayingId(v.id);
                     window.setTimeout(() => {
                       cardRefs.current.get(v.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }, 80);
@@ -725,16 +855,34 @@ export const VideoFeedView: React.FC<VideoFeedViewProps> = ({ language }) => {
                       {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                       <span>{copied ? (ne ? 'कपी भयो!' : 'Copied!') : ne ? 'लिंक कपी' : 'Copy Link'}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleSave(v)}
-                      aria-label="Save video"
-                      className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                        saved ? 'bg-amber-500/20 text-amber-400' : 'bg-slate-800 text-slate-300'
-                      }`}
-                    >
-                      <Bookmark className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onPopOutMini?.({
+                            id: v.id,
+                            title: v.title,
+                            channel: v.channel,
+                            url: v.url,
+                          })
+                        }
+                        aria-label={ne ? 'पोर्टेबल प्लेयर' : 'Portable mini player'}
+                        title={ne ? 'पोर्टेबल प्लेयर' : 'Portable mini player'}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-800 text-teal-300 hover:bg-slate-700"
+                      >
+                        <PictureInPicture2 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSave(v)}
+                        aria-label="Save video"
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg ${
+                          saved ? 'bg-amber-500/20 text-amber-400' : 'bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        <Bookmark className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
