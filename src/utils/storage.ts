@@ -12,6 +12,7 @@ export const DEFAULT_STATS: PlayerStats = {
   chips: 1000,
   totalGamesPlayed: 0,
   bestScores: {
+    'kathmandu-ride': 0,
     'himal-royale': 0,
     'mithai-match': 0,
     'bagh-chal': 0,
@@ -27,6 +28,7 @@ export const DEFAULT_STATS: PlayerStats = {
     jutpatti: 0,
   },
   playCounts: {
+    'kathmandu-ride': 0,
     'himal-royale': 0,
     'mithai-match': 0,
     'bagh-chal': 0,

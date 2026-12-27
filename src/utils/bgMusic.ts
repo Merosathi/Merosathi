@@ -51,6 +51,7 @@ export const TRACK_META_MAP: Record<MusicTrackId, MusicTrackMeta> = {
 
 export function getDefaultTrackForGame(gameId: GameId): MusicTrackId {
   switch (gameId) {
+    case 'kathmandu-ride':
     case 'himal-royale':
     case 'car-racing':
       return 'himal_pulse';

@@ -18,6 +18,7 @@ import { ScoresView } from './components/ScoresView';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { KathmanduRideGame } from './components/games/KathmanduRideGame';
 import { HimalRoyaleGame } from './components/games/HimalRoyaleGame';
 import { MithaiMatchGame } from './components/games/MithaiMatchGame';
 import { BaghChalGame } from './components/games/BaghChalGame';
@@ -188,7 +189,7 @@ export default function App() {
     { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
   ];
 
-  const isFullHeightGame = activeGame === 'himal-royale';
+  const isFullHeightGame = activeGame === 'himal-royale' || activeGame === 'kathmandu-ride';
 
   return (
     <div
@@ -274,7 +275,18 @@ export default function App() {
 
       {/* Active Game or Main View */}
       <main className={isFullHeightGame ? 'min-h-0 flex-1' : undefined}>
-        {activeGame === 'himal-royale' ? (
+        {activeGame === 'kathmandu-ride' ? (
+          <KathmanduRideGame
+            bestScore={stats.bestScores['kathmandu-ride']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn, didWin) =>
+              handleFinishGame('kathmandu-ride', score, xp, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'himal-royale' ? (
           <HimalRoyaleGame
             bestKills={stats.bestScores['himal-royale']}
             language={language}

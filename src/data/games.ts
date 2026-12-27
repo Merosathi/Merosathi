@@ -4,6 +4,25 @@ export const HERO_BANNER_IMAGE = '/src/assets/images/hero_himal_arcade_179809837
 
 export const GAMES: GameMeta[] = [
   {
+    id: 'kathmandu-ride',
+    category: 'adventure',
+    titleEn: 'Kathmandu Bike Rush',
+    titleNe: 'काठमाडौं राइड (मोटरसाइकल)',
+    genreEn: 'Street Motorcycle Arcade',
+    genreNe: 'काठमाडौं सडक रेसिङ',
+    playersEn: '1 Player',
+    playersNe: '१ खेलाडी',
+    shortDescEn: 'Ride a motorcycle flying the Nepali flag through busy Kathmandu traffic past Dharahara and prayer flags! Dodge microbuses, tempos, taxis & buses, honk your horn, and grab chiya & fuel.',
+    shortDescNe: 'मोटरसाइकलमा नेपालको झन्डा फहराउँदै काठमाडौंको व्यस्त सडकमा हुइँकिनुहोस्! धरहरा र लुङ्दार हुँदै माइक्रो, टेम्पो, ट्याक्सी र बस छल्नुहोस्, हर्न बजाउनुहोस् र चिया-इन्धन बटुल्नुहोस्।',
+    controlsEn: 'Drag / Arrows to steer · Horn (H) · Boost (Space)',
+    controlsNe: 'स्वाइप/बटनले बायाँ-दायाँ · हर्न (H) · बुस्ट (Space)',
+    image: '/src/assets/images/game_kathmandu_ride_1798350363429.jpg',
+    accentClass: 'text-amber-400',
+    unitEn: 'pts',
+    unitNe: 'अंक',
+    higherIsBetter: true,
+  },
+  {
     id: 'himal-royale',
     category: 'adventure',
     titleEn: 'Himal Royale (Daura Suruwal)',
