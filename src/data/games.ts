@@ -4,6 +4,25 @@ export const HERO_BANNER_IMAGE = '/src/assets/images/hero_himal_arcade_179809837
 
 export const GAMES: GameMeta[] = [
   {
+    id: 'swastika-piano',
+    category: 'brain',
+    titleEn: 'Swastika Piano',
+    titleNe: 'स्वास्तिका पियानो (बाल संगीत)',
+    genreEn: 'Kids Music Studio',
+    genreNe: 'बाल पियानो स्टुडियो',
+    playersEn: 'Ages 10–12 · All',
+    playersNe: '१०–१२ वर्ष · सबैका लागि',
+    shortDescEn: 'Play the golden Swastika Piano with 4 instrument sounds, Nepali Sa-Re-Ga-Ma & ABC labels, step-by-step songs like Resham Firiri & Happy Birthday, plus Record & Replay.',
+    shortDescNe: 'स्वास्तिका पियानोमा ४ वटा धुन, सा-रे-ग-म र ABC अक्षर, रेशम फिरिरी र ह्याप्पी बर्थडे जस्ता सिकाइ गीत, अनि आफ्नै धुन रेकर्ड गरेर सुन्ने सुविधा।',
+    controlsEn: 'Tap or slide keys · Laptop keys A–K',
+    controlsNe: 'की थिच्नुहोस् वा औंलाले सार्नुहोस् · किबोर्ड A–K',
+    image: '/src/assets/images/game_swastika_piano_1798351107084.jpg',
+    accentClass: 'text-amber-400',
+    unitEn: 'pts',
+    unitNe: 'अंक',
+    higherIsBetter: true,
+  },
+  {
     id: 'kathmandu-ride',
     category: 'adventure',
     titleEn: 'Kathmandu Bike Rush',

@@ -1,4 +1,5 @@
 export type GameId =
+  | 'swastika-piano'
   | 'kathmandu-ride'
   | 'himal-royale'
   | 'mithai-match'

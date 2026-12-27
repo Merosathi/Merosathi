@@ -62,6 +62,7 @@ export function getDefaultTrackForGame(gameId: GameId): MusicTrackId {
     case 'ludo':
     case 'everest-climb':
       return 'pahadi_folk';
+    case 'swastika-piano':
     case 'iq-test':
       return 'zen_focus';
     case 'call-break':

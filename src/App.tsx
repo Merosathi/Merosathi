@@ -18,6 +18,7 @@ import { ScoresView } from './components/ScoresView';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { SwastikaPianoGame } from './components/games/SwastikaPianoGame';
 import { KathmanduRideGame } from './components/games/KathmanduRideGame';
 import { HimalRoyaleGame } from './components/games/HimalRoyaleGame';
 import { MithaiMatchGame } from './components/games/MithaiMatchGame';
@@ -42,14 +43,15 @@ export default function App() {
   const language: Language = stats.language;
   const ne = language === 'ne';
 
-  const activeGameTrack: MusicTrackId | null = activeGame
-    ? stats.musicTrack === 'auto'
-      ? getDefaultTrackForGame(activeGame)
-      : stats.musicTrack
-    : null;
+  const activeGameTrack: MusicTrackId | null =
+    activeGame && activeGame !== 'swastika-piano'
+      ? stats.musicTrack === 'auto'
+        ? getDefaultTrackForGame(activeGame)
+        : stats.musicTrack
+      : null;
 
   const isGameMusicPlaying = Boolean(
-    activeGame && stats.soundEnabled && stats.musicEnabled && activeGameTrack,
+    activeGame && activeGame !== 'swastika-piano' && stats.soundEnabled && stats.musicEnabled && activeGameTrack,
   );
 
   useEffect(() => {
@@ -189,7 +191,10 @@ export default function App() {
     { id: 'profile', labelNe: 'प्रोफाइल', labelEn: 'Profile', Icon: User },
   ];
 
-  const isFullHeightGame = activeGame === 'himal-royale' || activeGame === 'kathmandu-ride';
+  const isFullHeightGame =
+    activeGame === 'himal-royale' ||
+    activeGame === 'kathmandu-ride' ||
+    activeGame === 'swastika-piano';
 
   return (
     <div
@@ -275,7 +280,18 @@ export default function App() {
 
       {/* Active Game or Main View */}
       <main className={isFullHeightGame ? 'min-h-0 flex-1' : undefined}>
-        {activeGame === 'kathmandu-ride' ? (
+        {activeGame === 'swastika-piano' ? (
+          <SwastikaPianoGame
+            bestScore={stats.bestScores['swastika-piano']}
+            language={language}
+            soundEnabled={stats.soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={handleBackToHub}
+            onFinish={(score, xp, labelNe, labelEn, didWin) =>
+              handleFinishGame('swastika-piano', score, xp, labelNe, labelEn, didWin)
+            }
+          />
+        ) : activeGame === 'kathmandu-ride' ? (
           <KathmanduRideGame
             bestScore={stats.bestScores['kathmandu-ride']}
             language={language}
