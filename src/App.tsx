@@ -18,6 +18,7 @@ import { ScoresView } from './components/ScoresView';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { AdsterraNativeBanner, AdsterraTopBanner } from './components/AdsterraAds';
 import { SwastikaPianoGame } from './components/games/SwastikaPianoGame';
 import { KathmanduRideGame } from './components/games/KathmanduRideGame';
 import { HimalRoyaleGame } from './components/games/HimalRoyaleGame';
@@ -292,6 +293,9 @@ export default function App() {
         </header>
       )}
 
+      {/* Clean Adsterra 320x50 Banner (hub tabs only — never inside games or Swastika Piano) */}
+      {!activeGame && <AdsterraTopBanner language={language} />}
+
       {/* Active Game or Main View */}
       <main className={isFullHeightGame ? 'min-h-0 flex-1' : undefined}>
         {activeGame === 'swastika-piano' ? (
@@ -484,6 +488,9 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Clean Adsterra Native Banner below hub tabs (never inside games or Swastika Piano) */}
+      {!activeGame && <AdsterraNativeBanner language={language} />}
 
       {/* Mobile Bottom Navigation */}
       {!activeGame && (
